@@ -1,7 +1,7 @@
 """Ajoute un fin croissant de lune réaliste (lune décroissante du matin) dans le ciel.
 Le côté éclairé est tourné vers le soleil (sous l'horizon), lumière cendrée très faible sur la partie sombre,
 léger halo atmosphérique, grain assorti à la photo.
-Usage : python croissant_lune.py entree.jpg sortie.jpg x y rayon soleil_x soleil_y [epaisseur=0.18] [lumiere_cendree=0.04]
+Usage : python croissant_lune.py entree.jpg sortie.jpg x y rayon soleil_x soleil_y [epaisseur=0.18] [lumiere_cendree=0.04] [rotation_taches=25]
 """
 import sys, cv2, numpy as np
 
@@ -23,10 +23,26 @@ disc = (r <= R).astype(np.float32)
 off = 2 * R * thick
 shadow = (np.hypot(xx - (cx - d[0] * off), yy - (cy - d[1] * off)) <= R * 1.02).astype(np.float32)
 lit = disc * (1 - shadow)
+# taches de la lune (mers lunaires), placées comme sur la vraie face visible, légèrement tournées
+ROT = np.deg2rad(float(sys.argv[10]) if len(sys.argv) > 10 else 25)
+u0, v0 = (xx - cx) / R, -(yy - cy) / R
+u = u0 * np.cos(ROT) - v0 * np.sin(ROT); v = u0 * np.sin(ROT) + v0 * np.cos(ROT)
+MERS = [(0.68, 0.30, 0.12, 0.10), (0.38, 0.13, 0.19, 0.16), (0.27, 0.42, 0.14, 0.13), (-0.25, 0.55, 0.26, 0.19),
+        (-0.62, 0.12, 0.28, 0.45), (-0.20, -0.35, 0.18, 0.15), (0.60, -0.08, 0.11, 0.18), (0.45, -0.27, 0.08, 0.08),
+        (-0.55, -0.42, 0.09, 0.09), (0.05, 0.76, 0.42, 0.06), (0.05, 0.25, 0.10, 0.08)]
+mare = np.zeros_like(u)
+for mx, my, ax, ay in MERS:
+    mare = np.maximum(mare, np.exp(-(((u - mx) / ax) ** 2 + ((v - my) / ay) ** 2) ** 1.6))
+rng = np.random.default_rng(11)
+tex = cv2.resize(rng.normal(0, 1, (48, 48)).astype(np.float32), u.shape[::-1], interpolation=cv2.INTER_CUBIC)
+tex2 = cv2.resize(rng.normal(0, 1, (160, 160)).astype(np.float32), u.shape[::-1], interpolation=cv2.INTER_CUBIC)
+mare = np.clip(mare * (0.85 + 0.25 * tex), 0, 1)
+albedo = 1 - 0.62 * mare + 0.05 * tex2
+albedo += 0.25 * np.exp(-(((u + 0.15) / 0.05) ** 2 + ((v + 0.70) / 0.05) ** 2))   # cratère Tycho, très clair
 # assombrissement centre-bord (limbe) et légère texture
 mu = np.sqrt(np.clip(1 - (r / R) ** 2, 0, 1))
-lit *= 0.75 + 0.25 * mu
-earth = disc * shadow * EARTH            # lumière cendrée : partie sombre à peine visible
+lit *= (0.75 + 0.25 * mu) * albedo
+earth = disc * shadow * EARTH * albedo            # lumière cendrée : partie sombre à peine visible
 def down(a):
     return cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
 lit, earth, disc_s = down(lit), down(earth), down(disc)
