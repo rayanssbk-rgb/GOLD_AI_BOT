@@ -102,6 +102,56 @@ const Traffic: React.FC<{ t: number; dawn: boolean }> = ({ t, dawn }) => (
   </>
 );
 
+// habitants low-poly (anonymes), petite animation d'attente
+type PersonProps = { p: [number, number]; rot: number; t: number; top: string; bottom: string; skin?: string; hair?: string; h?: number; crouch?: boolean; seed?: number; phone?: boolean };
+export const Person: React.FC<PersonProps> = ({ p, rot, t, top, bottom, skin = '#b07a55', hair = '#1b1512', h = 1.75, crouch = false, seed = 0, phone = false }) => {
+  const k = h / 1.75;
+  const br = Math.sin(t * 1.7 + seed) * 0.012;                       // respiration
+  const look = Math.sin(t * 0.45 + seed * 2) * 0.5 * (Math.sin(t * 0.21 + seed) > 0 ? 1 : 0.3);
+  const sway = Math.sin(t * 0.8 + seed) * 0.03;
+  const M = useMemo(() => ({ top: lam({ color: top }), bottom: lam({ color: bottom }), skin: lam({ color: skin }), hair: lam({ color: hair }), dark: lam({ color: '#111' }) }), [top, bottom, skin, hair]);
+  const hipY = crouch ? 0.45 : 0.92;
+  return (
+    <group position={[p[0], 0, p[1]]} rotation={[0, rot + sway, 0]} scale={[k, k, k]}>
+      {/* jambes */}
+      {[-0.1, 0.1].map((x, i) => crouch ? (
+        <group key={i} position={[x, hipY, 0]}>
+          <mesh position={[0, 0, 0.2]} rotation={[Math.PI / 2.2, 0, 0]} material={M.bottom}><boxGeometry args={[0.15, 0.42, 0.16]} /></mesh>
+          <mesh position={[0, -0.22, 0.38]} material={M.skin}><boxGeometry args={[0.12, 0.45, 0.13]} /></mesh>
+          <mesh position={[0, -0.43, 0.42]} material={M.dark}><boxGeometry args={[0.13, 0.06, 0.26]} /></mesh>
+        </group>
+      ) : (
+        <group key={i} position={[x, 0, 0]}>
+          <mesh position={[0, 0.7, 0]} material={M.bottom}><boxGeometry args={[0.16, 0.42, 0.18]} /></mesh>
+          <mesh position={[0, 0.27, 0]} material={M.skin}><boxGeometry args={[0.11, 0.46, 0.12]} /></mesh>
+          <mesh position={[0, 0.03, 0.05]} material={M.dark}><boxGeometry args={[0.13, 0.05, 0.27]} /></mesh>
+        </group>
+      ))}
+      {/* buste */}
+      <group position={[0, hipY, crouch ? 0.05 : 0]} rotation={[crouch ? 0.35 : 0, 0, 0]}>
+        <mesh position={[0, 0.3 + br, 0]} scale={[1 + br * 3, 1, 1 + br * 3]} material={M.top}><boxGeometry args={[0.42, 0.6, 0.24]} /></mesh>
+        {/* bras */}
+        {[-1, 1].map((sd) => {
+          const a = phone && sd > 0 ? -1.1 : crouch ? -0.9 : 0.05 + Math.sin(t * 0.9 + seed + sd) * 0.04;
+          return (
+            <group key={sd} position={[0.27 * sd, 0.55, 0]} rotation={[a, 0, 0.08 * sd]}>
+              <mesh position={[0, -0.14, 0]} material={M.top}><boxGeometry args={[0.13, 0.28, 0.14]} /></mesh>
+              <mesh position={[0, -0.42, 0]} material={M.skin}><boxGeometry args={[0.1, 0.3, 0.1]} /></mesh>
+              {phone && sd > 0 && <mesh position={[0, -0.58, 0.03]} material={M.dark}><boxGeometry args={[0.07, 0.13, 0.015]} /></mesh>}
+            </group>);
+        })}
+        {/* tête */}
+        <group position={[0, 0.72, 0]} rotation={[phone ? 0.35 : crouch ? 0.3 : 0, look, 0]}>
+          <mesh material={M.skin}><boxGeometry args={[0.22, 0.26, 0.23]} /></mesh>
+          <mesh position={[0, 0.1, -0.02]} material={M.hair}><boxGeometry args={[0.24, 0.1, 0.26]} /></mesh>
+          <mesh position={[0, 0.01, -0.11]} material={M.hair}><boxGeometry args={[0.24, 0.2, 0.05]} /></mesh>
+        </group>
+      </group>
+      <mesh position={[0, 0.02, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[0.45, 8]} /><meshBasicMaterial color="#000" transparent opacity={0.3} depthWrite={false} /></mesh>
+    </group>
+  );
+};
+
 export const Car: React.FC<{ p: [number, number]; rot: number; color: string; van?: boolean }> = ({ p, rot, color, van }) => {
   const body = lam({ color }), glass = lam({ color: '#2a3340' }), tyre = lam({ color: '#151515' });
   const L = van ? 4.8 : 4.0, Hh = van ? 1.7 : 1.4;
@@ -154,6 +204,9 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
     glow: (() => { const t = tex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; return t; })(),
     house: lam({ map: tex(24, 16, facade('#e6dcc6', '#5b5f63', 2, 3, 'pink'), [1, 1], 35) }),
     tile: lam({ map: tex(16, 16, noise([168, 96, 70], 40, 16), [2, 2], 37) }),
+    binwood: lam({ map: tex(16, 8, (c, r) => { for (let x = 0; x < 16; x++) { const k = 70 + (r() - 0.5) * 20; c.fillStyle = `rgb(${k},${k * 0.72},${k * 0.55})`; c.fillRect(x, 0, 1, 8); } }, [4, 1], 39) }),
+    bin: lam({ color: '#2b3a2e' }),
+    rack: lam({ color: '#b8262c' }),
     lampHead: new THREE.MeshBasicMaterial({ color: dawn ? '#ffd9a0' : '#cfcfcf' }),
     fence: lam({ color: '#8a6a48' }),
     metal: lam({ color: '#4a4c50' }),
@@ -205,6 +258,25 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
           <mesh position={[0, 7.0, 0]} rotation={[Math.PI / 4, 0, 0]} material={m.tile}><boxGeometry args={[11.6, 6, 6]} /></mesh>
         </group>))}
       <Traffic t={t} dawn={dawn} />
+      {/* devant le local poubelles : les gens de la photo, range-vélos rouge, vélo */}
+      <group position={[-8.3, 0, -15.0]} rotation={[0, Math.PI / 2, 0]}>
+        <mesh position={[0, 0.85, 0]} material={m.binwood}><boxGeometry args={[6, 1.7, 1.6]} /></mesh>
+        <mesh position={[0, 1.72, 0]} material={m.metal}><boxGeometry args={[6.1, 0.06, 1.7]} /></mesh>
+        <mesh position={[1.6, 0.65, 0.95]} material={m.bin}><boxGeometry args={[0.9, 1.3, 0.3]} /></mesh>
+      </group>
+      {[0, 1, 2].map((i) => (
+        <group key={'rk' + i} position={[-7.0, 0, -12.2 + i * 0.55]} rotation={[0, Math.PI / 2, 0]}>
+          {[-0.25, 0.25].map((x) => <mesh key={x} position={[x, 0.45, 0]} material={m.rack}><cylinderGeometry args={[0.03, 0.03, 0.9, 5]} /></mesh>)}
+          <mesh position={[0, 0.9, 0]} rotation={[0, 0, Math.PI / 2]} material={m.rack}><cylinderGeometry args={[0.03, 0.03, 0.5, 5]} /></mesh>
+        </group>))}
+      <group position={[-6.6, 0, -12.6]} rotation={[0, 0, 0]}>
+        {[-0.5, 0.5].map((x) => <mesh key={x} position={[x, 0.33, 0]} rotation={[0, Math.PI / 2, 0]} material={m.metal}><torusGeometry args={[0.3, 0.025, 4, 10]} /></mesh>)}
+        <mesh position={[0, 0.55, 0]} rotation={[0, 0, 0.3]} material={m.rack}><boxGeometry args={[0.95, 0.05, 0.05]} /></mesh>
+      </group>
+      <Person p={[-7.2, -10.2]} rot={0.9} t={t} top="#111114" bottom="#18181c" h={1.8} seed={1} phone />
+      <Person p={[-6.1, -12.0]} rot={-1.9} t={t} top="#b8323a" bottom="#2d3a55" skin="#c48d68" h={1.65} crouch seed={2} hair="#3a2318" />
+      <Person p={[-5.5, -11.2]} rot={-1.4} t={t} top="#e8e8ec" bottom="#3a5f9a" skin="#c9946e" h={1.2} seed={3} />
+      <Car p={[-12.3, -15.5]} rot={0} color="#18191d" />
       <mesh position={[-22, 7, -14]} material={m.white}><boxGeometry args={[11, 14, 22]} /></mesh>
       <mesh position={[-22, 0.9, -14]} material={m.stone}><boxGeometry args={[11.2, 1.8, 22.2]} /></mesh>
       <mesh position={[-13, 0.9, -2.5]} material={m.metal}><boxGeometry args={[0.3, 1.0, 0.3]} /></mesh>
