@@ -1,11 +1,12 @@
 """Amélioration réaliste d'une photo de ciel / lever de soleil (aucun élément ajouté) :
 débruitage adaptatif (ombres > ciel), tone-mapping local sans halo (ombres récupérées, ciel préservé),
 micro-contraste des nuages, couleurs (vibrance douce, ombres fraîches du matin), netteté sur les contours.
-Usage : python ameliorer_photo_v2.py entree.jpg sortie.jpg
+Usage : python ameliorer_photo_v2.py entree.jpg sortie.jpg [compression_ombres=0.78] [eclaircir_premier_plan=0]
 """
 import sys, cv2, numpy as np
 
 src, out = sys.argv[1], sys.argv[2]
+COMP = float(sys.argv[3]) if len(sys.argv) > 3 else 0.78   # < 1 : ombres plus remontées (0.70 = premier plan plus visible)
 im = cv2.imread(src).astype(np.float32) / 255
 Y = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
 
@@ -23,11 +24,17 @@ base = cv2.bilateralFilter(L.astype(np.float32), 0, 0.4, 24)
 detail = L - base
 bmax = np.percentile(base, 99.5)
 # ombres remontées (avec retenue), hautes lumières intactes
-newbase = bmax + (base - bmax) * 0.78
+newbase = bmax + (base - bmax) * COMP
 newL = newbase + detail * 1.22
 Y2 = np.exp(newL) - 1e-3
 gain = np.clip(Y2 / (Y + 1e-3), 0.6, 2.6)[..., None]
 f = np.clip(f * gain, 0, 1)
+# premier plan : éclaircissement ciblé des zones sombres (masque doux), le ciel ne bouge pas
+SH = float(sys.argv[4]) if len(sys.argv) > 4 else 0.0
+if SH > 0:
+    yb = cv2.GaussianBlur(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (0, 0), 12)
+    mk = np.clip((0.22 - yb) / 0.18, 0, 1)[..., None]
+    f = f * (1 - mk) + np.power(np.clip(f, 0, 1), 1 / (1 + SH)) * mk
 # noirs préservés (pas de rendu « HDR » grisâtre)
 f = np.clip((f - 0.012) / (1 - 0.012), 0, 1)
 
