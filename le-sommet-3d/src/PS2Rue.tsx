@@ -9,14 +9,14 @@ import * as THREE from 'three';
 export const PS2_FPS = 30;
 export const PS2_DUR = 3;
 const PW = 540, PH = 960;           // un panneau
-const LOW = 0.5;                    // résolution interne réduite (rendu PS2)
+const LOW = 0.42;                    // résolution interne réduite (rendu PS2)
 
 // ---------- textures pixel ----------
 function rng(seed: number) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
-function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => number) => void, rep: [number, number] = [1, 1], seed = 1) {
+export function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => number) => void, rep: [number, number] = [1, 1], seed = 1) {
   const cv = document.createElement('canvas');
   cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!;
@@ -27,7 +27,7 @@ function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D, r: () => 
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
-const noise = (base: [number, number, number], amp: number, w = 32) => (c: CanvasRenderingContext2D, r: () => number) => {
+export const noise = (base: [number, number, number], amp: number, w = 32) => (c: CanvasRenderingContext2D, r: () => number) => {
   for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
     const k = (r() - 0.5) * amp;
     c.fillStyle = `rgb(${base[0] + k},${base[1] + k},${base[2] + k * 0.9})`;
@@ -53,7 +53,7 @@ function facade(wall: string, win: string, floors: number, cols: number, kind: '
 }
 
 // ---------- géométrie ----------
-const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial({ flatShading: true, ...o });
+export const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial({ flatShading: true, ...o });
 
 const Pine: React.FC<{ p: [number, number]; h?: number; lean?: number; seed?: number; m: Record<string, THREE.Material> }> = ({ p, h = 7, lean = 0.15, seed = 1, m }) => {
   const r = rng(seed * 97 + 3);
@@ -77,7 +77,7 @@ const Pine: React.FC<{ p: [number, number]; h?: number; lean?: number; seed?: nu
   );
 };
 
-const Car: React.FC<{ p: [number, number]; rot: number; color: string; van?: boolean }> = ({ p, rot, color, van }) => {
+export const Car: React.FC<{ p: [number, number]; rot: number; color: string; van?: boolean }> = ({ p, rot, color, van }) => {
   const body = lam({ color }), glass = lam({ color: '#2a3340' }), tyre = lam({ color: '#151515' });
   const L = van ? 4.8 : 4.0, Hh = van ? 1.7 : 1.4;
   return (
@@ -94,17 +94,18 @@ const Car: React.FC<{ p: [number, number]; rot: number; color: string; van?: boo
 };
 
 // caméra pilotée à chaque image + résolution interne réduite (pixels visibles)
-const Cam: React.FC<{ yaw: number }> = ({ yaw }) => {
+export type CamPose = { pos: [number, number, number]; yaw: number; pitch: number; roll?: number; fov?: number };
+const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   const { camera, gl } = useThree();
   gl.setPixelRatio(LOW);
   const c = camera as THREE.PerspectiveCamera;
-  c.position.set(0, 2.1, 0);
-  c.rotation.set(0.02, yaw, 0, 'YXZ');
-  c.fov = 72; c.near = 0.1; c.far = 200; c.updateProjectionMatrix();
+  c.position.set(...pose.pos);
+  c.rotation.set(pose.pitch, pose.yaw, pose.roll ?? 0, 'YXZ');
+  c.fov = pose.fov ?? 72; c.near = 0.05; c.far = 200; c.updateProjectionMatrix();
   return null;
 };
 
-const Scene: React.FC<{ t: number }> = ({ t }) => {
+export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; children?: React.ReactNode }> = ({ t, pose, dawn = false, children }) => {
   const m = useMemo(() => ({
     gravel: lam({ map: tex(32, 32, noise([178, 176, 170], 60), [140, 140], 3) }),
     sand: lam({ map: tex(32, 32, noise([196, 168, 128], 40), [6, 40], 5) }),
@@ -116,12 +117,22 @@ const Scene: React.FC<{ t: number }> = ({ t }) => {
     pink: lam({ map: tex(64, 40, facade('#d9a6a0', '#5d5550', 5, 8, 'pink'), [1, 1], 17) }),
     beige: lam({ map: tex(64, 40, facade('#e2d2b6', '#5d5550', 5, 8, 'pink'), [1, 1], 19) }),
     roof: lam({ color: '#b9b2a6' }),
-    sky: new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: (() => { const t = tex(4, 64, (c) => { const g = c.createLinearGradient(0, 0, 0, 64); g.addColorStop(0, '#5f97d6'); g.addColorStop(0.45, '#8fbbe4'); g.addColorStop(0.5, '#cfdfe8'); g.addColorStop(1, '#cfdfe8'); c.fillStyle = g; c.fillRect(0, 0, 4, 64); }); t.magFilter = THREE.LinearFilter; return t; })() }),
+    sky: new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: (() => { const t = tex(4, 64, (c) => { const g = c.createLinearGradient(0, 0, 0, 64);
+      if (dawn) { g.addColorStop(0, '#16224a'); g.addColorStop(0.3, '#3d4a86'); g.addColorStop(0.42, '#9a7aa8'); g.addColorStop(0.49, '#f2955a'); g.addColorStop(0.52, '#f7b276'); g.addColorStop(1, '#5a4a5c'); }
+      else { g.addColorStop(0, '#5f97d6'); g.addColorStop(0.45, '#8fbbe4'); g.addColorStop(0.5, '#cfdfe8'); g.addColorStop(1, '#cfdfe8'); }
+      c.fillStyle = g; c.fillRect(0, 0, 4, 64); }); t.magFilter = THREE.LinearFilter; return t; })() }),
+    white: lam({ map: tex(48, 40, facade('#eeeeea', '#4d5866', 5, 6, 'pink'), [1, 1], 25) }),
+    stone: lam({ map: tex(16, 16, noise([150, 128, 104], 60, 16), [8, 1], 27) }),
+    school: lam({ map: tex(96, 16, facade('#e9e4d8', '#55606b', 2, 12, 'pink'), [1, 1], 29) }),
+    asphalt: lam({ map: tex(32, 32, noise([70, 72, 76], 25), [3, 30], 31) }),
+    plank: lam({ map: tex(16, 16, (c, r) => { for (let x = 0; x < 16; x++) { const k = 140 + (r() - 0.5) * 40; c.fillStyle = `rgb(${k},${k * 0.78},${k * 0.58})`; c.fillRect(x, 0, 1, 16); } }, [12, 1], 33) }),
+    glow: (() => { const t = tex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; return t; })(),
+    lampHead: new THREE.MeshBasicMaterial({ color: dawn ? '#ffd9a0' : '#cfcfcf' }),
     fence: lam({ color: '#8a6a48' }),
     metal: lam({ color: '#4a4c50' }),
     shrub: lam({ map: tex(16, 16, noise([70, 110, 50], 50, 16), [1, 1], 21) }),
     oleander: lam({ map: tex(16, 16, (c, r) => { noise([70, 105, 50], 40, 16)(c, r); for (let i = 0; i < 40; i++) { c.fillStyle = r() < 0.5 ? '#e0607e' : '#f08aa0'; c.fillRect(Math.floor(r() * 16), Math.floor(r() * 16), 1, 1); } }, [1, 1], 23) }),
-  }), []);
+  }), [dawn]);
   // axe de l'allée (vers le nord-est)
   const d = [Math.sin(0.87), -Math.cos(0.87)], pp = [Math.cos(0.87), Math.sin(0.87)];
   const A = (s: number, o: number): [number, number] => [d[0] * s + pp[0] * o, d[1] * s + pp[1] * o];
@@ -132,11 +143,41 @@ const Scene: React.FC<{ t: number }> = ({ t }) => {
   const yaw = interpolate(t, [0, PS2_DUR], [-Math.PI / 2 - 0.12, 0.42], { easing: Easing.inOut(Easing.sin) });
   return (
     <>
-      <color attach="background" args={['#9cc4e6']} />
-      <fog attach="fog" args={['#c9d9e2', 25, 95]} />
-      <hemisphereLight args={['#dfeaf5', '#8a7f66', 1.15]} />
-      <directionalLight position={[30, 40, 18]} intensity={1.6} color="#fff2d8" />
-      <Cam yaw={yaw} />
+      <color attach="background" args={[dawn ? '#3d3550' : '#9cc4e6']} />
+      <fog attach="fog" args={dawn ? ['#8d7590', 14, 85] : ['#c9d9e2', 25, 95]} />
+      <hemisphereLight args={dawn ? ['#a3a8d8', '#5a4a40', 1.35] : ['#dfeaf5', '#8a7f66', 1.15]} />
+      <directionalLight position={dawn ? [A(60, 0)[0], 10, A(60, 0)[1]] : [30, 40, 18]} intensity={dawn ? 1.1 : 1.6} color={dawn ? '#ffb27a' : '#fff2d8'} />
+      <Cam pose={pose ?? { pos: [0, 2.1, 0], yaw, pitch: 0.02 }} />
+      {children}
+      {/* lampadaires le long de l'allée */}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => { const side = i % 2 ? 3.4 : -3.4; const q = A(9 + i * 11, side); return (
+        <group key={'l' + i} position={[q[0], 0, q[1]]}>
+          <mesh position={[0, 2.1, 0]} material={m.metal}><cylinderGeometry args={[0.06, 0.09, 4.2, 6]} /></mesh>
+          <mesh position={[0, 4.35, 0]} material={m.metal}><cylinderGeometry args={[0.28, 0.12, 0.22, 6]} /></mesh>
+          <mesh position={[0, 4.18, 0]} material={m.lampHead}><cylinderGeometry args={[0.2, 0.16, 0.16, 6]} /></mesh>
+          {dawn && <>
+            <sprite position={[0, 4.15, 0]} scale={[2.6, 2.6, 1]}><spriteMaterial map={m.glow} color="#ffc98a" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>
+            <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[4.5, 16]} /><meshBasicMaterial map={m.glow} color="#ffb060" transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>
+          </>}
+        </group>); })}
+      {/* bancs dans l'allée */}
+      {[[14, -4.2], [30, 4.2], [47, -4.2]].map(([s2, o], i) => { const q = A(s2, o); return (
+        <group key={'bn' + i} position={[q[0], 0, q[1]]} rotation={[0, alleyAng + (o > 0 ? Math.PI / 2 : -Math.PI / 2), 0]}>
+          <mesh position={[0, 0.45, 0]} material={m.plank}><boxGeometry args={[1.8, 0.08, 0.45]} /></mesh>
+          <mesh position={[0, 0.75, -0.2]} material={m.plank}><boxGeometry args={[1.8, 0.4, 0.06]} /></mesh>
+          {[-0.8, 0.8].map((x) => <mesh key={x} position={[x, 0.22, 0]} material={m.metal}><boxGeometry args={[0.06, 0.45, 0.4]} /></mesh>)}
+        </group>); })}
+      {/* petite rue à l'ouest, immeuble blanc moderne, barrière */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-13, 0.011, -18]} material={m.asphalt}><planeGeometry args={[6, 50]} /></mesh>
+      <mesh position={[-22, 7, -14]} material={m.white}><boxGeometry args={[11, 14, 22]} /></mesh>
+      <mesh position={[-22, 0.9, -14]} material={m.stone}><boxGeometry args={[11.2, 1.8, 22.2]} /></mesh>
+      <mesh position={[-13, 0.9, -2.5]} material={m.metal}><boxGeometry args={[0.3, 1.0, 0.3]} /></mesh>
+      <mesh position={[-11.4, 1.0, -2.5]}><boxGeometry args={[3.2, 0.1, 0.1]} /><meshLambertMaterial color="#d23a3a" /></mesh>
+      <Car p={[-14.2, -12]} rot={0} color="#5e6470" />
+      <Car p={[-14.2, -22]} rot={0} color="#2d6db5" />
+      {/* école au sud avec palissade */}
+      <mesh position={[4, 4, 24]} material={m.school}><boxGeometry args={[40, 8, 12]} /></mesh>
+      <mesh position={[4, 0.9, 16]} material={m.plank}><boxGeometry args={[34, 1.8, 0.15]} /></mesh>
       {/* sol : place en gravier, allée en sable, pelouse au nord */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.gravel}><planeGeometry args={[300, 300]} /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, alleyAng]} position={[A(50, 0)[0], 0.01, A(50, 0)[1]]} material={m.sand}><planeGeometry args={[9, 92]} /></mesh>
