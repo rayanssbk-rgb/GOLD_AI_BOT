@@ -77,6 +77,31 @@ const Pine: React.FC<{ p: [number, number]; h?: number; lean?: number; seed?: nu
   );
 };
 
+// voitures qui passent sur la route du fond (vitesse urbaine, phares allumés à l'aube)
+const TRAFFIC = [
+  { t0: -6.4, v: 9.5, dir: 1, color: '#c9ccd2' }, { t0: -5.8, v: 8.5, dir: -1, color: '#f2f2f2', van: true },
+  { t0: -3.2, v: 10, dir: 1, color: '#1f3b6e' }, { t0: 7.0, v: 8.8, dir: -1, color: '#8c1c22' },
+  { t0: 9.8, v: 9.2, dir: 1, color: '#2a2a2e' }, { t0: 12.5, v: 8.0, dir: -1, color: '#d8c9a0' },
+];
+const Traffic: React.FC<{ t: number; dawn: boolean }> = ({ t, dawn }) => (
+  <>
+    {TRAFFIC.map((c, i) => {
+      const x = -13 + c.dir * (-70 + c.v * (t - c.t0));
+      if (Math.abs(x + 13) > 75) return null;
+      const z = -62 + (c.dir > 0 ? 1.9 : -1.9);
+      return (
+        <group key={i}>
+          <Car p={[x, z]} rot={c.dir > 0 ? Math.PI / 2 : -Math.PI / 2} color={c.color} van={c.van} />
+          {dawn && <group position={[x, 0, z]} rotation={[0, c.dir > 0 ? Math.PI / 2 : -Math.PI / 2, 0]}>
+            {[-0.6, 0.6].map((o) => <mesh key={'hf' + o} position={[o, 0.7, (c.van ? 2.4 : 2.0) + 0.01]}><boxGeometry args={[0.3, 0.14, 0.04]} /><meshBasicMaterial color="#fff6d8" /></mesh>)}
+            {[-0.65, 0.65].map((o) => <mesh key={'hr' + o} position={[o, 0.75, -(c.van ? 2.4 : 2.0) - 0.01]}><boxGeometry args={[0.28, 0.14, 0.04]} /><meshBasicMaterial color="#ff2a2a" /></mesh>)}
+          </group>}
+        </group>
+      );
+    })}
+  </>
+);
+
 export const Car: React.FC<{ p: [number, number]; rot: number; color: string; van?: boolean }> = ({ p, rot, color, van }) => {
   const body = lam({ color }), glass = lam({ color: '#2a3340' }), tyre = lam({ color: '#151515' });
   const L = van ? 4.8 : 4.0, Hh = van ? 1.7 : 1.4;
@@ -101,7 +126,7 @@ const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   const c = camera as THREE.PerspectiveCamera;
   c.position.set(...pose.pos);
   c.rotation.set(pose.pitch, pose.yaw, pose.roll ?? 0, 'YXZ');
-  c.fov = pose.fov ?? 72; c.near = 0.05; c.far = 200; c.updateProjectionMatrix();
+  c.fov = pose.fov ?? 72; c.near = 0.1; c.far = 700; c.updateProjectionMatrix();
   return null;
 };
 
@@ -127,6 +152,8 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
     asphalt: lam({ map: tex(32, 32, noise([70, 72, 76], 25), [3, 30], 31) }),
     plank: lam({ map: tex(16, 16, (c, r) => { for (let x = 0; x < 16; x++) { const k = 140 + (r() - 0.5) * 40; c.fillStyle = `rgb(${k},${k * 0.78},${k * 0.58})`; c.fillRect(x, 0, 1, 16); } }, [12, 1], 33) }),
     glow: (() => { const t = tex(32, 32, (c) => { const g = c.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,0.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 32, 32); }); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; return t; })(),
+    house: lam({ map: tex(24, 16, facade('#e6dcc6', '#5b5f63', 2, 3, 'pink'), [1, 1], 35) }),
+    tile: lam({ map: tex(16, 16, noise([168, 96, 70], 40, 16), [2, 2], 37) }),
     lampHead: new THREE.MeshBasicMaterial({ color: dawn ? '#ffd9a0' : '#cfcfcf' }),
     fence: lam({ color: '#8a6a48' }),
     metal: lam({ color: '#4a4c50' }),
@@ -144,7 +171,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
   return (
     <>
       <color attach="background" args={[dawn ? '#3d3550' : '#9cc4e6']} />
-      <fog attach="fog" args={dawn ? ['#8d7590', 14, 85] : ['#c9d9e2', 25, 95]} />
+      {!dawn && <fog attach="fog" args={['#c9d9e2', 25, 95]} />}
       <hemisphereLight args={dawn ? ['#a3a8d8', '#5a4a40', 1.35] : ['#dfeaf5', '#8a7f66', 1.15]} />
       <directionalLight position={dawn ? [A(60, 0)[0], 10, A(60, 0)[1]] : [30, 40, 18]} intensity={dawn ? 1.1 : 1.6} color={dawn ? '#ffb27a' : '#fff2d8'} />
       <Cam pose={pose ?? { pos: [0, 2.1, 0], yaw, pitch: 0.02 }} />
@@ -157,7 +184,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
           <mesh position={[0, 4.18, 0]} material={m.lampHead}><cylinderGeometry args={[0.2, 0.16, 0.16, 6]} /></mesh>
           {dawn && <>
             <sprite position={[0, 4.15, 0]} scale={[2.6, 2.6, 1]}><spriteMaterial map={m.glow} color="#ffc98a" transparent depthWrite={false} blending={THREE.AdditiveBlending} fog={false} /></sprite>
-            <mesh position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[4.5, 16]} /><meshBasicMaterial map={m.glow} color="#ffb060" transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>
+            <mesh position={[0, 0.09, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[4.5, 16]} /><meshBasicMaterial map={m.glow} color="#ffb060" transparent opacity={0.75} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>
           </>}
         </group>); })}
       {/* bancs dans l'allée */}
@@ -168,7 +195,16 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
           {[-0.8, 0.8].map((x) => <mesh key={x} position={[x, 0.22, 0]} material={m.metal}><boxGeometry args={[0.06, 0.45, 0.4]} /></mesh>)}
         </group>); })}
       {/* petite rue à l'ouest, immeuble blanc moderne, barrière */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-13, 0.011, -18]} material={m.asphalt}><planeGeometry args={[6, 50]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-13, 0.04, -30]} material={m.asphalt}><planeGeometry args={[6, 58]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[-13, 0.05, -62]} material={m.asphalt}><planeGeometry args={[8, 220]} /></mesh>
+      {Array.from({ length: 22 }, (_, i) => <mesh key={'lm' + i} rotation={[-Math.PI / 2, 0, 0]} position={[-120 + i * 10, 0.07, -62]}><planeGeometry args={[4, 0.15]} /><meshBasicMaterial color="#d9d9d0" /></mesh>)}
+      <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[-13, 0.06, -67]} material={m.gravel}><planeGeometry args={[2, 220]} /></mesh>
+      {[-44, -30, -6, 6, 20].map((x, i) => (
+        <group key={'h' + i} position={[x, 0, -73]}>
+          <mesh position={[0, 3.5, 0]} material={m.house}><boxGeometry args={[11, 7, 8]} /></mesh>
+          <mesh position={[0, 7.0, 0]} rotation={[Math.PI / 4, 0, 0]} material={m.tile}><boxGeometry args={[11.6, 6, 6]} /></mesh>
+        </group>))}
+      <Traffic t={t} dawn={dawn} />
       <mesh position={[-22, 7, -14]} material={m.white}><boxGeometry args={[11, 14, 22]} /></mesh>
       <mesh position={[-22, 0.9, -14]} material={m.stone}><boxGeometry args={[11.2, 1.8, 22.2]} /></mesh>
       <mesh position={[-13, 0.9, -2.5]} material={m.metal}><boxGeometry args={[0.3, 1.0, 0.3]} /></mesh>
@@ -179,14 +215,14 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
       <mesh position={[4, 4, 24]} material={m.school}><boxGeometry args={[40, 8, 12]} /></mesh>
       <mesh position={[4, 0.9, 16]} material={m.plank}><boxGeometry args={[34, 1.8, 0.15]} /></mesh>
       {/* sol : place en gravier, allée en sable, pelouse au nord */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.gravel}><planeGeometry args={[300, 300]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, alleyAng]} position={[A(50, 0)[0], 0.01, A(50, 0)[1]]} material={m.sand}><planeGeometry args={[9, 92]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[-8, 0.012, -26]} material={m.grass}><planeGeometry args={[34, 26]} /></mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.6, 0.015, 1.6]}><planeGeometry args={[3, 3]} /><meshLambertMaterial color="#a8865e" /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} material={m.gravel}><planeGeometry args={[1400, 1400]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, alleyAng]} position={[A(50, 0)[0], 0.04, A(50, 0)[1]]} material={m.sand}><planeGeometry args={[9, 92]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.05, -26]} material={m.grass}><planeGeometry args={[17, 26]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[3.6, 0.06, 1.6]}><planeGeometry args={[3, 3]} /><meshLambertMaterial color="#a8865e" /></mesh>
       {/* pins parasols */}
       {pines.map((p, i) => <Pine key={i} p={p} seed={i + 1} h={6.5 + (i % 3)} m={m} />)}
       <Pine p={[3.6, 1.6]} h={7.5} lean={0.08} seed={77} m={m} />
-      {[[-2, -16], [6, -24], [-14, -20], [-22, -30], [4, -34]].map((p, i) => <Pine key={'n' + i} p={p as [number, number]} h={8 + i % 2} seed={40 + i} m={m} />)}
+      {[[-2, -16], [6, -24], [-6, -21], [-22, -30], [4, -34]].map((p, i) => <Pine key={'n' + i} p={p as [number, number]} h={8 + i % 2} seed={40 + i} m={m} />)}
       {/* potelets à l'entrée de l'allée + le long de la pelouse */}
       {[-4, -2.4, -0.8, 0.8, 2.4, 4].map((o, i) => { const q = A(5, o); return <mesh key={'b' + i} position={[q[0], 0.45, q[1]]} material={m.metal}><cylinderGeometry args={[0.07, 0.07, 0.9, 6]} /></mesh>; })}
       {[-9, -7, -5, -3, -1].map((x, i) => <mesh key={'c' + i} position={[x, 0.45, -8]} material={m.metal}><cylinderGeometry args={[0.07, 0.07, 0.9, 6]} /></mesh>)}
@@ -209,15 +245,15 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
       {/* immeubles */}
       {(() => { const q = A(30, 30); return <mesh position={[q[0], 7.5, q[1]]} rotation={[0, alleyAng - Math.PI / 2, 0]} material={m.pink}><boxGeometry args={[30, 15, 12]} /></mesh>; })()}
       {(() => { const q = A(48, 24); return <mesh position={[q[0], 7.5, q[1]]} rotation={[0, alleyAng - Math.PI / 2, 0]} material={m.beige}><boxGeometry args={[24, 15, 12]} /></mesh>; })()}
-      <mesh position={[-18, 9, -44]} material={m.yellow}><boxGeometry args={[62, 18, 14]} /></mesh>
-      <mesh position={[-18, 18.2, -44]} material={m.roof}><boxGeometry args={[63, 0.6, 15]} /></mesh>
+      <mesh position={[22, 9, -44]} material={m.yellow}><boxGeometry args={[62, 18, 14]} /></mesh>
+      <mesh position={[22, 18.2, -44]} material={m.roof}><boxGeometry args={[63, 0.6, 15]} /></mesh>
       {/* fond de l'allée et côté gauche : immeubles dans la brume */}
       {(() => { const q = A(98, 0); return <mesh position={[q[0], 8, q[1]]} rotation={[0, alleyAng, 0]} material={m.beige}><boxGeometry args={[34, 16, 12]} /></mesh>; })()}
       {(() => { const q = A(55, -26); return <mesh position={[q[0], 9, q[1]]} rotation={[0, alleyAng - Math.PI / 2, 0]} material={m.beige}><boxGeometry args={[40, 18, 12]} /></mesh>; })()}
       {/* ciel en dégradé */}
-      <mesh material={m.sky}><sphereGeometry args={[180, 16, 8]} /></mesh>
+      <mesh material={m.sky}><sphereGeometry args={[600, 16, 8]} /></mesh>
       {/* arbustes, laurier-rose près du van */}
-      {[[-10, -13, 1.6], [-16, -16, 1.3], [-6, -18, 1.2], [-25, -18, 1.8]].map(([x, z, s], i) => <mesh key={'s' + i} position={[x, s, z]} scale={[s, s * 1.2, s]} material={m.shrub}><icosahedronGeometry args={[1, 0]} /></mesh>)}
+      {[[3.5, -14, 1.4], [-1, -29, 1.3], [5, -19, 1.2], [-25, -18, 1.8]].map(([x, z, s], i) => <mesh key={'s' + i} position={[x, s, z]} scale={[s, s * 1.2, s]} material={m.shrub}><icosahedronGeometry args={[1, 0]} /></mesh>)}
       <mesh position={[-7.5, 1.3, -9]} scale={[1.8, 1.5, 1.8]} material={m.oleander}><icosahedronGeometry args={[1, 0]} /></mesh>
     </>
   );

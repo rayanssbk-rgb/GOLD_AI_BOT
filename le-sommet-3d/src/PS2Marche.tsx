@@ -12,13 +12,13 @@ const W = 1080, H = 1920;
 
 const AL = 0.87;                                   // orientation de l'allée
 const D = [Math.sin(AL), -Math.cos(AL)];
-const WALK0 = 3.6;                                 // début de la marche (s)
+const WALK0 = 5.2;                                 // début de la marche (s)
 const SPEED = 1.35;                                // m/s
 
 function pose(t: number): CamPose & { phase: number; walking: number } {
   // 0 -> 3.6 s : regard autour de soi (petite rue à l'ouest -> allée), puis marche
-  const look = interpolate(t, [0, 1.6, 3.4], [1.05, 0.55, -AL], { easing: Easing.inOut(Easing.sin), extrapolateRight: 'clamp' });
-  const pitchLook = interpolate(t, [0, 1.2, 2.4, 3.4], [0.05, 0.12, 0.0, -0.02], { extrapolateRight: 'clamp' });
+  const look = interpolate(t, [0, 3.2, 5.0], [0.40, 0.30, -AL], { easing: Easing.inOut(Easing.sin), extrapolateRight: 'clamp' });
+  const pitchLook = interpolate(t, [0, 3.0, 4.2, 5.0], [0.03, 0.03, 0.0, -0.02], { extrapolateRight: 'clamp' });
   const walking = interpolate(t, [WALK0 - 0.3, WALK0 + 0.6], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   // distance parcourue (démarrage progressif)
   const tw = Math.max(0, t - WALK0);
@@ -27,7 +27,7 @@ function pose(t: number): CamPose & { phase: number; walking: number } {
   const bob = 0.035 * Math.cos(2 * phase) * walking;
   const sway = 0.018 * Math.sin(phase) * walking;
   // petit regard vers la gauche puis la droite pendant la marche (on observe l'allée)
-  const glance = 0.16 * Math.sin((t - WALK0) * 0.55) * walking * interpolate(t, [9, 11], [1, 0.4], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const glance = 0.16 * Math.sin((t - WALK0) * 0.55) * walking * interpolate(t, [10, 12], [1, 0.4], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const yaw = look + glance;
   const off = 1.7;  // on marche à droite du panneau, côté sable
   const px = 0.6 + D[0] * dist + Math.cos(AL) * (sway + off * walking), pz = -0.2 + D[1] * dist + Math.sin(AL) * (sway + off * walking);

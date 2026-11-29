@@ -3,7 +3,7 @@
 Usage : python ps2_marche_sfx.py sortie.wav"""
 import sys, numpy as np, soundfile as sf
 SR, DUR = 44100, 15.0
-WALK0, SPEED = 3.6, 1.35
+WALK0, SPEED = 5.2, 1.35
 rng = np.random.default_rng(7)
 n = int(SR * DUR); t = np.arange(n) / SR
 out = np.zeros(n)
@@ -28,7 +28,7 @@ for i, s in enumerate(steps):
     a = int(s * SR); b = min(n, a + L)
     out[a:b] += g * (0.6 * crunch + 0.35 * grains + 0.5 * thump)[:b - a]
 # quelques pas de piétinement pendant qu'on regarde autour
-for s in (1.9, 2.9):
+for s in (3.4, 4.4):
     L = int(0.12 * SR); a = int(s * SR)
     out[a:a + L] += 0.18 * bp(rng.normal(0, 1, L), 500, 4000) * np.exp(-np.arange(L) / (0.03 * SR))
 # vent / air du matin
