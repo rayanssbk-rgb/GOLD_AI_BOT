@@ -1,13 +1,14 @@
 """Ajoute un fin croissant de lune réaliste (lune décroissante du matin) dans le ciel.
 Le côté éclairé est tourné vers le soleil (sous l'horizon), lumière cendrée très faible sur la partie sombre,
 léger halo atmosphérique, grain assorti à la photo.
-Usage : python croissant_lune.py entree.jpg sortie.jpg x y rayon soleil_x soleil_y [epaisseur=0.18]
+Usage : python croissant_lune.py entree.jpg sortie.jpg x y rayon soleil_x soleil_y [epaisseur=0.18] [lumiere_cendree=0.04]
 """
 import sys, cv2, numpy as np
 
 src, out = sys.argv[1], sys.argv[2]
 cx, cy, R, sx, sy = map(float, sys.argv[3:8])
 thick = float(sys.argv[8]) if len(sys.argv) > 8 else 0.18
+EARTH = float(sys.argv[9]) if len(sys.argv) > 9 else 0.04
 f = cv2.imread(src).astype(np.float32) / 255
 SS = 8                                    # sur-échantillonnage pour des bords propres
 pad = int(R * 6)
@@ -25,7 +26,7 @@ lit = disc * (1 - shadow)
 # assombrissement centre-bord (limbe) et légère texture
 mu = np.sqrt(np.clip(1 - (r / R) ** 2, 0, 1))
 lit *= 0.75 + 0.25 * mu
-earth = disc * shadow * 0.0               # lumière cendrée invisible dans un ciel déjà clair
+earth = disc * shadow * EARTH            # lumière cendrée : partie sombre à peine visible
 def down(a):
     return cv2.resize(a, (n, n), interpolation=cv2.INTER_AREA)
 lit, earth, disc_s = down(lit), down(earth), down(disc)
@@ -34,7 +35,7 @@ moon = np.array([0.86, 0.95, 1.0], np.float32)
 roi = f[y0:y0 + n, x0:x0 + n]
 sky = roi.copy()
 # la partie sombre masque un peu les étoiles/ciel derrière (le disque est opaque mais à peine plus clair que le ciel)
-roi = roi + earth[..., None] * moon
+roi = roi + earth[..., None] * np.array([0.95, 0.93, 0.9], np.float32)  # gris légèrement bleuté
 roi = roi + lit[..., None] * moon * 0.95
 # halo atmosphérique doux
 glow = cv2.GaussianBlur(lit, (0, 0), R * 0.9) * 0.35 + cv2.GaussianBlur(lit, (0, 0), R * 3) * 0.12
