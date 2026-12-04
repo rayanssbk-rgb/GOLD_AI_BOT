@@ -314,7 +314,7 @@ const Title: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-export const PubBleu: React.FC = () => {
+export const PubBleu: React.FC<{ clean?: boolean }> = ({ clean = false }) => {
   const frame = useCurrentFrame();
   const t = frame / PB_FPS;
   // flash blanc bref sur chaque coupe
@@ -334,9 +334,9 @@ export const PubBleu: React.FC = () => {
             <Vignette offset={0.25} darkness={0.75} />
           </EffectComposer>
         </ThreeCanvas>
-        <Title t={t} />
+        {!clean && <Title t={t} />}
       </AbsoluteFill>
-      <AbsoluteFill style={{ backgroundColor: '#fff', opacity: flash }} />
+      {!clean && <AbsoluteFill style={{ backgroundColor: '#fff', opacity: flash }} />}
     </AbsoluteFill>
   );
 };
