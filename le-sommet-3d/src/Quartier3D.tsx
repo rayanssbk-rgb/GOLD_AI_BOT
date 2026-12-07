@@ -8,7 +8,7 @@ import { ThreeCanvas } from '@remotion/three';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { Scene, CamPose } from './PS2Rue';
-import { Car, carMats } from './PubBleu';
+import { GTRouge, gtMats } from './GTRouge';
 
 export const Q_FPS = 30;
 export const Q_DUR = { ciel: 4.5, voiture: 5.45, reve: 5.6 } as const;
@@ -130,7 +130,7 @@ function shot(name: ShotName, t: number): { pose: CamPose; car?: { x: number; z:
   }
   if (i === 2) {   // gros plan sur la roue avant
     const z = -7.5 - lt * 1.8;
-    return { pose: { pos: [-11.4 - 0.83 - 2.0, 0.5, z - 1.42], yaw: -Math.PI / 2, pitch: -0.02, fov: 40 }, car: { x: -11.4, z, rot: Math.PI / 2, spin: (lt * 1.8) / 0.36 + 9, lights: 1 } };
+    return { pose: { pos: [-11.4 - 0.82 - 2.0, 0.5, z - 1.48], yaw: -Math.PI / 2, pitch: -0.02, fov: 40 }, car: { x: -11.4, z, rot: Math.PI / 2, spin: (lt * 1.8) / 0.36 + 9, lights: 1 } };
   }
   // accélération vers la route du fond (vue arrière)
   const z = -10 - 3 * lt - 9 * lt * lt;
@@ -141,10 +141,10 @@ const CarInQuartier: React.FC<{ c: { x: number; z: number; rot: number; spin: nu
   const { gl, scene } = useThree();
   const env = useMemo(() => dawnEnv(gl), [gl]);
   scene.environment = env;
-  const m = useMemo(() => carMats(), []);
+  const m = useMemo(() => gtMats(), []);
   return (
     <group position={[c.x, 0, c.z]} rotation={[0, c.rot, 0]}>
-      <Car m={m} spin={c.spin} lights={c.lights} />
+      <GTRouge m={m} spin={c.spin} lights={c.lights} />
       <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}><planeGeometry args={[5.4, 2.3]} /><meshBasicMaterial color="#000" transparent opacity={0.45} depthWrite={false} /></mesh>
       {/* halo des phares au sol */}
       {c.lights > 0.05 && <mesh position={[4.2, 0.07, 0]} rotation={[-Math.PI / 2, 0, 0]}><circleGeometry args={[2.6, 20]} /><meshBasicMaterial color="#fff2d0" transparent opacity={0.22 * c.lights} depthWrite={false} blending={THREE.AdditiveBlending} /></mesh>}
