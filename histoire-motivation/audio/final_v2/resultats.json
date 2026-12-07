@@ -1,0 +1,34 @@
+[
+ {
+  "nom": "Felix_motivation_s42",
+  "voice_id": "0YAFqapSOPJpeGNDJ7hX",
+  "justesse": 0.994,
+  "expressivite_demitons": 3.84,
+  "hauteur_hz": 124,
+  "duree": 30.7
+ },
+ {
+  "nom": "Felix_motivation_s7",
+  "voice_id": "0YAFqapSOPJpeGNDJ7hX",
+  "justesse": 1.0,
+  "expressivite_demitons": 3.83,
+  "hauteur_hz": 129,
+  "duree": 25.1
+ },
+ {
+  "nom": "MartinDupont_thriller_s42",
+  "voice_id": "wyZnrAs18zdIj8UgFSV8",
+  "justesse": 0.977,
+  "expressivite_demitons": 3.35,
+  "hauteur_hz": 89,
+  "duree": 30.2
+ },
+ {
+  "nom": "MartinDupont_thriller_s7",
+  "voice_id": "wyZnrAs18zdIj8UgFSV8",
+  "justesse": 1.0,
+  "expressivite_demitons": 2.92,
+  "hauteur_hz": 92,
+  "duree": 32.2
+ }
+]

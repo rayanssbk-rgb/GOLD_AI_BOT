@@ -1,0 +1,66 @@
+[
+ {
+  "nom": "PaulK_trailer",
+  "voice_id": "ecxPjiGTvAfpGEams6ec",
+  "justesse": 1.0,
+  "expressivite_demitons": 2.75,
+  "hauteur_hz": 94,
+  "duree": 35.4
+ },
+ {
+  "nom": "PaulK_storyteller",
+  "voice_id": "MBIQRZjHPU6xEjGuB3b8",
+  "justesse": 0.99,
+  "expressivite_demitons": 2.13,
+  "hauteur_hz": 92,
+  "duree": 32.4
+ },
+ {
+  "nom": "Hugo",
+  "voice_id": "6DEjyaHWnTHsvXM5Byys",
+  "justesse": 1.0,
+  "expressivite_demitons": 2.84,
+  "hauteur_hz": 85,
+  "duree": 43.7
+ },
+ {
+  "nom": "Bass",
+  "voice_id": "wQjKP9DkO6pDLKdaqFn6",
+  "justesse": 1.0,
+  "expressivite_demitons": 3.04,
+  "hauteur_hz": 89,
+  "duree": 35.7
+ },
+ {
+  "nom": "MartinDupont_thriller",
+  "voice_id": "wyZnrAs18zdIj8UgFSV8",
+  "justesse": 0.984,
+  "expressivite_demitons": 3.1,
+  "hauteur_hz": 88,
+  "duree": 32.0
+ },
+ {
+  "nom": "Kevan_cinematique",
+  "voice_id": "AYfOkr1hDQYbhigmRZ16",
+  "justesse": 1.0,
+  "expressivite_demitons": 1.94,
+  "hauteur_hz": 107,
+  "duree": 32.9
+ },
+ {
+  "nom": "Emilio",
+  "voice_id": "FmOMKTYDTzzmpxukR0kC",
+  "justesse": 0.995,
+  "expressivite_demitons": 2.5,
+  "hauteur_hz": 104,
+  "duree": 33.5
+ },
+ {
+  "nom": "Felix_motivation",
+  "voice_id": "0YAFqapSOPJpeGNDJ7hX",
+  "justesse": 0.995,
+  "expressivite_demitons": 3.35,
+  "hauteur_hz": 119,
+  "duree": 32.1
+ }
+]

@@ -7,7 +7,7 @@ import sys, subprocess, numpy as np, soundfile as sf
 SR, DUR = 48000, 34.5
 # (début source, fin source, début dans la vidéo)
 # (premiers mots de la partie, début du plan dans la vidéo, fin max dans la vidéo)
-PARTIES = [('', 0.3, 12.7), ('Chaque matin', 13.3, 20.4), ("Parce qu'un", 20.5, 25.1), ("Ce n'est", 25.4, 29.3), ('Alors', 29.5, 33.9)]
+PARTIES = [('', 0.3, 12.7), ('Chaque matin', 13.3, 20.4), ("Parce qu'un", 20.7, 25.2), ("Ce n'est", 25.4, 29.3), ('Alors', 29.5, 33.9)]
 import json
 src, ALIGN, OUTF = sys.argv[1], sys.argv[2], sys.argv[3]
 al = json.load(open(ALIGN, encoding='utf-8'))
