@@ -75,7 +75,7 @@ for k in range(int(DUR * FPS)):
             x = ease((t - a) / fd)
             img = img * x + fn2(t - a2, t).astype(np.float32) * (1 - x)
     # noir au début (1,2 s puis fondu) et petit noir avant la voiture
-    if t < 1.8: img *= ease((t - 0.9) / 0.9)
+    if t < 0.35: img *= ease(t / 0.35)                                         # image dès la 1re seconde (accroche)
     if 19.7 <= t < 19.85: img *= 0
     # unification : léger contraste, vignettage, grain argentique
     img = img * vig

@@ -1,18 +1,32 @@
-"""Bande son de l'histoire (34,5 s) : voix ElevenLabs découpée par phrases avec des respirations entre les parties,
-piano + nappe synthétisés, démarrage et montée du moteur sur le passage de la voiture, ambiance du matin.
-Usage : python audio.py voix.mp3 sortie.wav"""
+"""Bande son de l'histoire (34,5 s) : voix ElevenLabs posée par parties sur les plans,
+Version TikTok : sans musique (piano et nappe retirés), voix plus forte, ambiance et moteur conservés.
+Les parties de la voix sont repérées automatiquement dans l'alignement ElevenLabs (mots de début de partie)
+puis posées sur les plans ; une partie trop longue pour son plan est légèrement accélérée (sans changer la hauteur).
+Usage : python audio.py voix.mp3 alignement.json sortie.wav"""
 import sys, subprocess, numpy as np, soundfile as sf
 SR, DUR = 48000, 34.5
 # (début source, fin source, début dans la vidéo)
-VOIX = [(0.0, 11.40, 1.2), (11.40, 17.70, 13.4), (17.70, 21.10, 20.6), (21.10, 24.65, 25.3), (24.65, 27.3, 29.5)]
-src = sys.argv[1]
-raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', src, '-af', 'highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=8:release=150:makeup=2',
-                      '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
-v = np.frombuffer(raw, np.float32)
+# (premiers mots de la partie, début du plan dans la vidéo, fin max dans la vidéo)
+PARTIES = [('', 0.3, 12.7), ('Chaque matin', 13.3, 20.4), ("Parce qu'un", 20.5, 25.1), ("Ce n'est", 25.4, 29.3), ('Alors', 29.5, 33.9)]
+import json
+src, ALIGN, OUTF = sys.argv[1], sys.argv[2], sys.argv[3]
+al = json.load(open(ALIGN, encoding='utf-8'))
+chars, cs, ce = al['characters'], al['character_start_times_seconds'], al['character_end_times_seconds']
+txt = ''.join(chars)
+starts = [0.0] + [cs[txt.index(w)] - 0.05 for w, _, _ in PARTIES[1:]]
+ends = [cs[txt.index(w)] - 0.05 for w, _, _ in PARTIES[1:]] + [ce[-1] + 0.15]
+VOIX = [(a, b, p[1], p[2]) for a, b, p in zip(starts, ends, PARTIES)]
+def load(a, b, tempo=1.0):
+    af = f'atrim={a:.3f}:{b:.3f},asetpts=PTS-STARTPTS,highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=8:release=150:makeup=2'
+    if tempo != 1.0: af += f',atempo={tempo:.4f}'
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', src, '-af', af, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).astype(float)
 n = int(SR * DUR); t = np.arange(n) / SR
 voice = np.zeros(n); rng = np.random.default_rng(4)
-for a, b, at in VOIX:
-    seg = v[int(a * SR):int(b * SR)].astype(float)
+for a, b, at, fin in VOIX:
+    tempo = max(1.0, min(1.12, (b - a) / (fin - at)))
+    seg = load(max(0, a), b, tempo)
+    print(f'partie {a:.2f}-{b:.2f}s -> {at:.1f}s, tempo x{tempo:.2f}, fin {at + len(seg) / SR:.2f}s (max {fin})')
     f = int(0.02 * SR); seg[:f] *= np.linspace(0, 1, f); seg[-f:] *= np.linspace(1, 0, f)
     i = int(at * SR); voice[i:i + len(seg)] += seg[:n - i]
 def lp(x, fc):
@@ -24,21 +38,6 @@ def add(sig, at, g=1.0, pan=0.0):
     i = int(at * SR); j = min(n, i + len(sig))
     if j <= i: return
     s = sig[:j - i] * g; music[i:j, 0] += s * (1 - max(0, pan)); music[i:j, 1] += s * (1 + min(0, pan))
-# piano doux (La mineur – Fa – Do – Sol), 2 s par accord
-def note(f, L=2.6):
-    x = np.arange(int(L * SR)) / SR
-    s = sum(np.sin(2 * np.pi * f * k * x) * (0.6 ** (k - 1)) for k in (1, 2, 3, 4))
-    return s * np.exp(-x * 1.6) * np.minimum(1, x / 0.004)
-CH = [(220, 261.6, 329.6), (174.6, 220, 261.6), (261.6, 329.6, 392), (196, 246.9, 293.7)]
-for i, tt in enumerate(np.arange(1.0, DUR - 2, 2.0)):
-    c = CH[i % 4]
-    if 19.6 <= tt < 25.2: continue                     # passage voiture : place au moteur
-    add(note(c[0] / 2, 3), tt, 0.10)
-    for k, f in enumerate(c): add(note(f), tt + 0.25 * k + (0.5 if i % 2 else 0), 0.05, pan=(k - 1) * 0.4)
-# nappe
-pad = sum(np.sin(2 * np.pi * f * t + np.sin(2 * np.pi * 0.13 * t) * 0.4) for f in (110, 164.8, 220, 261.6))
-padenv = np.clip(t / 3, 0, 1) * np.clip((DUR - t) / 3, 0, 1) * (0.5 + 0.5 * ((t > 25.3) & (t < 33)))
-music += (lp(pad, 900) * padenv * 0.035)[:, None]
 # moteur : démarrage (phares), montée en régime, accélération, passages
 def rev(L, fa, fb, c=1.5):
     x = np.linspace(0, 1, L); f = fa + (fb - fa) * x ** c; ph = 2 * np.pi * np.cumsum(f) / SR
@@ -65,9 +64,9 @@ for _ in range(10):
     add(np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * x / x[-1]) ** 2 * 0.03, s, pan=rng.uniform(-0.6, 0.6))
 # mix : la musique s'efface sous la voix (ducking)
 env = np.convolve(np.abs(voice), np.ones(int(0.12 * SR)) / int(0.12 * SR), 'same')
-duck = 1 - 0.45 * np.clip(env / (env.max() * 0.25), 0, 1)
-mix = music * duck[:, None] + voice[:, None] * 1.0
-mix *= np.clip(t / 0.6, 0, 1)[:, None] * np.clip((DUR - t) / 1.2, 0, 1)[:, None]
+duck = 1 - 0.35 * np.clip(env / (env.max() * 0.25), 0, 1)
+mix = music * duck[:, None] + voice[:, None] * 1.4          # voix légèrement plus forte
+mix *= np.clip(t / 0.15, 0, 1)[:, None] * np.clip((DUR - t) / 1.2, 0, 1)[:, None]
 mix /= np.abs(mix).max() / 0.92
-sf.write(sys.argv[2], mix.astype(np.float32), SR)
+sf.write(OUTF, mix.astype(np.float32), SR)
 print('ok')
