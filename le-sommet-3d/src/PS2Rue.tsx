@@ -276,7 +276,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
       <Person p={[-7.2, -10.2]} rot={0.9} t={t} top="#111114" bottom="#18181c" h={1.8} seed={1} phone />
       <Person p={[-6.1, -12.0]} rot={-1.9} t={t} top="#b8323a" bottom="#2d3a55" skin="#c48d68" h={1.65} crouch seed={2} hair="#3a2318" />
       <Person p={[-5.5, -11.2]} rot={-1.4} t={t} top="#e8e8ec" bottom="#3a5f9a" skin="#c9946e" h={1.2} seed={3} />
-      <Car p={[-12.3, -15.5]} rot={0} color="#18191d" />
+      <Car p={[-14.6, -16.5]} rot={0} color="#18191d" />
       <mesh position={[-22, 7, -14]} material={m.white}><boxGeometry args={[11, 14, 22]} /></mesh>
       <mesh position={[-22, 0.9, -14]} material={m.stone}><boxGeometry args={[11.2, 1.8, 22.2]} /></mesh>
       <mesh position={[-13, 0.9, -2.5]} material={m.metal}><boxGeometry args={[0.3, 1.0, 0.3]} /></mesh>

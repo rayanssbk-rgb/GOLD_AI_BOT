@@ -2,10 +2,11 @@
 Plans : allée PS2 à l'aube -> lever de soleil + lune -> les gens près du van -> la voiture bleu glace
 (phares, roulage, roue, accélération) -> retour dans l'allée -> ciel du rêve. Fondus, lent zoom sur les photos,
 grain et vignettage communs pour unifier les sources.
-Usage : python montage.py marche.mp4 voiture.mp4 photo_lune.jpg photo_reve.jpg sortie_sans_son.mp4"""
+Version « tout en 3D dans le quartier » : le ciel, la voiture et le ciel du rêve sont des séquences 3D du quartier.
+Usage : python montage.py marche.mp4 ciel.mp4 voiture.mp4 reve.mp4 sortie_sans_son.mp4"""
 import sys, subprocess, cv2, numpy as np
 
-MARCHE, VOITURE, LUNE, REVE, OUT = sys.argv[1:6]
+MARCHE, CIEL, VOITURE, REVE, OUT = sys.argv[1:6]
 FPS, DUR, W, H = 30, 34.5, 1080, 1920
 
 
@@ -22,8 +23,7 @@ class Clip:
         return self.cache[i]
 
 
-marche, voiture = Clip(MARCHE), Clip(VOITURE)
-lune, reve = cv2.imread(LUNE), cv2.imread(REVE)
+marche, ciel, voiture, reve = Clip(MARCHE), Clip(CIEL), Clip(VOITURE), Clip(REVE)
 
 
 def zoom(img, cx, cy, z):
@@ -47,16 +47,13 @@ def ease(x):
 # (début, fin, fonction(t local, t global) -> image)
 PLANS = [
     (0.0, 12.9, lambda lt, t: marche.at(lt)),                                                       # l'allée, la marche
-    (12.4, 16.9, lambda lt, t: zoom(lune, 1150 + 300 * ease(lt / 4.5), 700 - 300 * ease(lt / 4.5), 1.0 + 0.35 * ease(lt / 4.5))),  # ciel + lune
-    (16.6, 19.7, lambda lt, t: zoom(marche.at(0.9 + lt), 340, 1090, 1.9 + 0.3 * lt / 3.1)),       # « ils ont rigolé » : les gens
-    (19.85, 21.2, lambda lt, t: voiture.at(0.25 + lt)),                                              # les phares s'allument
-    (21.2, 22.7, lambda lt, t: voiture.at(1.9 + lt)),                                                # elle roule
-    (22.7, 24.05, lambda lt, t: voiture.at(3.3 + lt)),                                               # la roue
-    (24.05, 25.3, lambda lt, t: voiture.at(8.0 + lt)),                                               # accélération
+    (12.4, 16.9, lambda lt, t: ciel.at(lt)),                                                        # on lève les yeux : l'aube, la lune
+    (16.6, 19.7, lambda lt, t: zoom(marche.at(0.9 + lt), 340, 1090, 1.9 + 0.3 * lt / 3.1)),        # « ils ont rigolé » : les gens
+    (19.85, 25.3, lambda lt, t: voiture.at(lt)),                                                     # la voiture bleu glace dans la rue
     (25.3, 29.4, lambda lt, t: marche.at(10.4 + lt)),                                                # retour dans l'allée
-    (28.9, DUR, lambda lt, t: zoom(reve, 900 + 380 * ease(lt / 5.6), 980 - 560 * ease(lt / 5.6), 1.15 + 0.2 * ease(lt / 5.6))),  # ciel du rêve
+    (28.9, DUR, lambda lt, t: reve.at(lt)),                                                          # le ciel du rêve
 ]
-FONDU = {1: 0.5, 2: 0.3, 8: 0.5}           # fondus enchaînés à l'entrée de certains plans (s)
+FONDU = {1: 0.5, 2: 0.3, 5: 0.5}           # fondus enchaînés à l'entrée de certains plans (s)
 
 rng = np.random.default_rng(0)
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)

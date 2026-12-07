@@ -102,7 +102,7 @@ const Wheel: React.FC<{ x: number; z: number; spin: number; m: Record<string, TH
   </group>
 );
 
-const Car: React.FC<{ m: Record<string, THREE.Material>; spin: number; lights: number }> = ({ m, spin, lights }) => {
+export const Car: React.FC<{ m: Record<string, THREE.Material>; spin: number; lights: number }> = ({ m, spin, lights }) => {
   const body = useMemo(() => {
     const g = new THREE.ExtrudeGeometry(bodyShape(), { depth: 1.72, bevelEnabled: true, bevelThickness: 0.16, bevelSize: 0.1, bevelSegments: 10, curveSegments: 28 });
     g.translate(0, 0, -0.86);
@@ -234,11 +234,9 @@ const Cam: React.FC<{ s: Shot }> = ({ s }) => {
   return null;
 };
 
-const Scene: React.FC<{ t: number }> = ({ t }) => {
-  const { gl, scene } = useThree();
-  const env = useMemo(() => neonEnv(gl), [gl]);
-  scene.environment = env;
-  const m = useMemo(() => ({
+// matériaux de la voiture (réutilisés par l'histoire dans le quartier)
+export function carMats(): Record<string, THREE.Material> {
+  return {
     paint: new THREE.MeshPhysicalMaterial({ color: PAINT, metalness: 0.3, roughness: 0.26, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.8 }),
     glass: new THREE.MeshPhysicalMaterial({ color: '#0a0f16', metalness: 0.2, roughness: 0.05, clearcoat: 1, envMapIntensity: 2.2 }),
     black: new THREE.MeshStandardMaterial({ color: '#0b0c0f', roughness: 0.4, metalness: 0.3 }),
@@ -249,6 +247,15 @@ const Scene: React.FC<{ t: number }> = ({ t }) => {
     caliper: new THREE.MeshStandardMaterial({ color: '#ff4a2f', roughness: 0.35, metalness: 0.2 }),
     headlight: new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }),
     tail: new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff1530').multiplyScalar(4), toneMapped: false }),
+  };
+}
+
+const Scene: React.FC<{ t: number }> = ({ t }) => {
+  const { gl, scene } = useThree();
+  const env = useMemo(() => neonEnv(gl), [gl]);
+  scene.environment = env;
+  const m = useMemo(() => ({
+    ...carMats(),
     ground: new THREE.MeshStandardMaterial({ color: '#06070b', roughness: 0.22, metalness: 0.7, transparent: true, opacity: 0.86, envMapIntensity: 1.2 }),
   }), []);
   const s = shot(t);
