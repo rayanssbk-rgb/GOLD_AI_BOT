@@ -173,6 +173,8 @@ export const Car: React.FC<{ p: [number, number]; rot: number; color: string; va
 };
 
 // caméra pilotée à chaque image + résolution interne réduite (pixels visibles)
+// ambiance libre (ciel, brouillard, lumières) pour d'autres histoires
+export type Mood = { sky: [number, string][]; bg: string; fog?: [string, number, number]; hemi: [string, string, number]; sun: [[number, number, number], number, string] };
 export type CamPose = { pos: [number, number, number]; yaw: number; pitch: number; roll?: number; fov?: number; pr?: number };
 const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   const { camera, gl } = useThree();
@@ -184,7 +186,7 @@ const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   return null;
 };
 
-export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?: boolean; children?: React.ReactNode }> = ({ t, pose, dawn = false, neon = false, children }) => {
+export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?: boolean; mood?: Mood; children?: React.ReactNode }> = ({ t, pose, dawn = false, neon = false, mood, children }) => {
   const m = useMemo(() => ({
     gravel: lam({ map: tex(32, 32, noise([178, 176, 170], 60), [140, 140], 3) }),
     sand: lam({ map: tex(32, 32, noise([196, 168, 128], 40), [6, 40], 5) }),
@@ -197,7 +199,8 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?:
     beige: lam({ map: tex(64, 40, facade('#e2d2b6', '#5d5550', 5, 8, 'pink'), [1, 1], 19) }),
     roof: lam({ color: '#b9b2a6' }),
     sky: new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: (() => { const t = tex(4, 64, (c) => { const g = c.createLinearGradient(0, 0, 0, 64);
-      if (neon) { g.addColorStop(0, '#12062e'); g.addColorStop(0.28, '#3b1260'); g.addColorStop(0.4, '#8a2a86'); g.addColorStop(0.46, '#ff4f8b'); g.addColorStop(0.5, '#ff9e5e'); g.addColorStop(0.53, '#ffcf7a'); g.addColorStop(1, '#3a1a4a'); }
+      if (mood) { for (const [o, col] of mood.sky) g.addColorStop(o, col); }
+      else if (neon) { g.addColorStop(0, '#12062e'); g.addColorStop(0.28, '#3b1260'); g.addColorStop(0.4, '#8a2a86'); g.addColorStop(0.46, '#ff4f8b'); g.addColorStop(0.5, '#ff9e5e'); g.addColorStop(0.53, '#ffcf7a'); g.addColorStop(1, '#3a1a4a'); }
       else if (dawn) { g.addColorStop(0, '#16224a'); g.addColorStop(0.3, '#3d4a86'); g.addColorStop(0.42, '#9a7aa8'); g.addColorStop(0.49, '#f2955a'); g.addColorStop(0.52, '#f7b276'); g.addColorStop(1, '#5a4a5c'); }
       else { g.addColorStop(0, '#5f97d6'); g.addColorStop(0.45, '#8fbbe4'); g.addColorStop(0.5, '#cfdfe8'); g.addColorStop(1, '#cfdfe8'); }
       c.fillStyle = g; c.fillRect(0, 0, 4, 64); }); t.magFilter = THREE.LinearFilter; return t; })() }),
@@ -217,7 +220,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?:
     metal: lam({ color: '#4a4c50' }),
     shrub: lam({ map: tex(16, 16, noise([70, 110, 50], 50, 16), [1, 1], 21) }),
     oleander: lam({ map: tex(16, 16, (c, r) => { noise([70, 105, 50], 40, 16)(c, r); for (let i = 0; i < 40; i++) { c.fillStyle = r() < 0.5 ? '#e0607e' : '#f08aa0'; c.fillRect(Math.floor(r() * 16), Math.floor(r() * 16), 1, 1); } }, [1, 1], 23) }),
-  }), [dawn, neon]);
+  }), [dawn, neon, mood]);
   // axe de l'allée (vers le nord-est)
   const d = [Math.sin(0.87), -Math.cos(0.87)], pp = [Math.cos(0.87), Math.sin(0.87)];
   const A = (s: number, o: number): [number, number] => [d[0] * s + pp[0] * o, d[1] * s + pp[1] * o];
@@ -228,11 +231,18 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?:
   const yaw = interpolate(t, [0, PS2_DUR], [-Math.PI / 2 - 0.12, 0.42], { easing: Easing.inOut(Easing.sin) });
   return (
     <>
+      {mood ? <>
+        <color attach="background" args={[mood.bg]} />
+        {mood.fog && <fog attach="fog" args={mood.fog} />}
+        <hemisphereLight args={mood.hemi} />
+        <directionalLight position={mood.sun[0]} intensity={mood.sun[1]} color={mood.sun[2]} />
+      </> : <>
       <color attach="background" args={[neon ? '#2a0f3a' : dawn ? '#3d3550' : '#9cc4e6']} />
       {!dawn && !neon && <fog attach="fog" args={['#c9d9e2', 25, 95]} />}
       {neon && <fog attach="fog" args={['#8a3a7a', 70, 420]} />}
       <hemisphereLight args={neon ? ['#c98cff', '#3a1838', 1.25] : dawn ? ['#a3a8d8', '#5a4a40', 1.35] : ['#dfeaf5', '#8a7f66', 1.15]} />
       <directionalLight position={neon ? [-45, 18, -120] : dawn ? [A(60, 0)[0], 10, A(60, 0)[1]] : [30, 40, 18]} intensity={neon ? 1.9 : dawn ? 1.1 : 1.6} color={neon ? '#ff9a6a' : dawn ? '#ffb27a' : '#fff2d8'} />
+      </>}
       <Cam pose={pose ?? { pos: [0, 2.1, 0], yaw, pitch: 0.02 }} />
       {children}
       {/* lampadaires le long de l'allée */}

@@ -8,6 +8,7 @@ import { PS2Marche, PM_FPS, PM_DUR } from './PS2Marche';
 import { PubBleu, PB_FPS, PB_DUR } from './PubBleu';
 import { QuartierCiel, QuartierVoiture, QuartierReve, Q_FPS, Q_DUR } from './Quartier3D';
 import { NeonQuartier, NQ_FPS, NQ_DUR } from './NeonQuartier';
+import { Asteroide, AST_FPS, AST_DUR } from './Asteroide';
 export const RemotionRoot: React.FC = () => (
   <>
     <Composition id="Sommet" component={Main} durationInFrames={DUR * FPS} fps={FPS} width={W} height={H} />
@@ -20,5 +21,6 @@ export const RemotionRoot: React.FC = () => (
     <Composition id="QuartierVoiture" component={QuartierVoiture} durationInFrames={Math.round(Q_DUR.voiture * Q_FPS)} fps={Q_FPS} width={1080} height={1920} />
     <Composition id="QuartierReve" component={QuartierReve} durationInFrames={Math.round(Q_DUR.reve * Q_FPS)} fps={Q_FPS} width={1080} height={1920} />
     <Composition id="NeonQuartier" component={NeonQuartier} durationInFrames={NQ_DUR * NQ_FPS} fps={NQ_FPS} width={1080} height={1920} />
+    <Composition id="Asteroide" component={Asteroide} durationInFrames={AST_DUR * AST_FPS} fps={AST_FPS} width={1080} height={1920} />
   </>
 );

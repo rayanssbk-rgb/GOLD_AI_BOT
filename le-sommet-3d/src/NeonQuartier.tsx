@@ -48,7 +48,7 @@ function glowTex() {
 }
 
 // ---------- palmiers ----------
-const Palm: React.FC<{ p: [number, number]; h?: number; lean?: number; rot?: number; seed?: number }> = ({ p, h = 9, lean = 0.12, rot = 0, seed = 1 }) => {
+export const Palm: React.FC<{ p: [number, number]; h?: number; lean?: number; rot?: number; seed?: number }> = ({ p, h = 9, lean = 0.12, rot = 0, seed = 1 }) => {
   const mats = useMemo(() => ({
     trunk: new THREE.MeshStandardMaterial({ color: '#6b4a3a', roughness: 0.9 }),
     frond: new THREE.MeshStandardMaterial({ color: '#1f5a3a', roughness: 0.7, side: THREE.DoubleSide }),
