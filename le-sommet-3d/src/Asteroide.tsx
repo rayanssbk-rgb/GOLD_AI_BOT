@@ -146,11 +146,51 @@ function glowTex() {
   const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
   c.fillStyle = g; c.fillRect(0, 0, 128, 128); _glow = new THREE.CanvasTexture(cv); return _glow;
 }
-const Glow: React.FC<{ pos: THREE.Vector3 | [number, number, number]; size: number; color: string; k?: number }> = ({ pos, size, color, k = 1 }) => (
-  <sprite position={Array.isArray(pos) ? pos : pos.toArray()} scale={[size, size, 1]}>
-    <spriteMaterial map={glowTex()} color={new THREE.Color(color).multiplyScalar(k)} transparent depthWrite={false} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} />
+const Glow: React.FC<{ pos: THREE.Vector3 | [number, number, number]; size: number; color: string; k?: number; nd?: boolean }> = ({ pos, size, color, k = 1, nd = false }) => (
+  <sprite position={Array.isArray(pos) ? pos : pos.toArray()} scale={[size, size, 1]} renderOrder={nd ? 10 : 0}>
+    <spriteMaterial map={glowTex()} color={new THREE.Color(color).multiplyScalar(k)} transparent depthWrite={false} depthTest={!nd} blending={THREE.AdditiveBlending} toneMapped={false} fog={false} />
   </sprite>
 );
+// fumée / feu : sprites texturés (bruit fractal procédural), 4 variantes
+const _smoke: THREE.Texture[] = [];
+function smokeTex(v: number) {
+  v = ((v % 4) + 4) % 4;
+  if (_smoke[v]) return _smoke[v];
+  const S = 256, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!;
+  for (let i = 0; i < 140; i++) {
+    const a = hash(i * 3.1 + v * 97) * Math.PI * 2, r = Math.pow(hash(i * 5.7 + v * 13), 0.7) * 78, R = 10 + 46 * hash(i * 1.3 + v * 7);
+    const x = S / 2 + Math.cos(a) * r, y = S / 2 + Math.sin(a) * r;
+    const g = c.createRadialGradient(x, y, 0, x, y, R); const al = 0.05 + 0.16 * hash(i * 2.9 + v);
+    g.addColorStop(0, `rgba(255,255,255,${al})`); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, S, S);
+  }
+  c.globalCompositeOperation = 'destination-in';
+  const m = c.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S / 2); m.addColorStop(0, 'rgba(0,0,0,1)'); m.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = m; c.fillRect(0, 0, S, S);
+  const tx = new THREE.CanvasTexture(cv); _smoke[v] = tx; return tx;
+}
+const Puff: React.FC<{ pos: THREE.Vector3 | [number, number, number]; size: number; color: string; op?: number; k?: number; add?: boolean; v?: number; rot?: number; nd?: boolean }> = ({ pos, size, color, op = 1, k = 1, add = false, v = 0, rot = 0, nd = false }) => (
+  <sprite position={Array.isArray(pos) ? pos : pos.toArray()} scale={[size, size, 1]} renderOrder={nd ? 10 : 0}>
+    <spriteMaterial map={smokeTex(v)} color={new THREE.Color(color).multiplyScalar(k)} transparent opacity={Math.max(0, Math.min(1, op))} depthWrite={false} depthTest={!nd} rotation={rot}
+      blending={add ? THREE.AdditiveBlending : THREE.NormalBlending} toneMapped={!add} />
+  </sprite>
+);
+// couleur d'un gaz incandescent qui refroidit (0 = blanc, 1 = rouge sombre)
+const fireCol = (u: number) => new THREE.Color('#fff4d8').lerp(new THREE.Color('#ffb040'), cl(u * 2)).lerp(new THREE.Color('#c0300a'), cl(u * 2 - 1)).getStyle();
+let _lava: THREE.Texture | null = null;
+function lavaTex() {
+  if (_lava) return _lava;
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S; const c = cv.getContext('2d')!;
+  c.fillStyle = '#2a0c04'; c.fillRect(0, 0, S, S);
+  for (let i = 0; i < 260; i++) { const x = hash(i * 7.1) * S, y = hash(i * 3.3) * S, R = 8 + 40 * hash(i * 1.9); const g = c.createRadialGradient(x, y, 0, x, y, R); g.addColorStop(0, `rgba(${120 + 100 * hash(i)},${30 + 40 * hash(i + 1)},10,0.5)`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, S, S); }
+  c.lineCap = 'round'; c.shadowColor = '#ff9a2a'; c.shadowBlur = 10;
+  for (let i = 0; i < 140; i++) {                    // fissures incandescentes
+    let x = hash(i * 11.3) * S, y = hash(i * 4.7) * S, a = hash(i * 2.1) * 6.28;
+    c.strokeStyle = i % 3 ? '#ff7a1a' : '#ffd070'; c.lineWidth = 1 + 3 * hash(i * 9.9); c.beginPath(); c.moveTo(x, y);
+    for (let k = 0; k < 8; k++) { a += (hash(i * 31 + k) - 0.5) * 1.4; x += Math.cos(a) * 18; y += Math.sin(a) * 18; c.lineTo(x, y); }
+    c.stroke();
+  }
+  _lava = new THREE.CanvasTexture(cv); _lava.colorSpace = THREE.SRGBColorSpace; _lava.wrapS = _lava.wrapT = THREE.RepeatWrapping; return _lava;
+}
 // traînée de plasma : cône additif orienté selon la vitesse
 const Trail: React.FC<{ head: THREE.Vector3; dir: THREE.Vector3; len: number; rad: number; k?: number }> = ({ head, dir, len, rad, k = 1 }) => {
   const q = new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), dir.clone().normalize().negate());
@@ -173,6 +213,10 @@ const CapRing: React.FC<{ th: number; w: number; color: string; k: number; r?: n
 const Cap: React.FC<{ th: number; color: string; k: number; r?: number }> = ({ th, color, k, r = 1.005 }) => {
   const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), P0), []);
   return <mesh quaternion={q}><sphereGeometry args={[r, 64, 8, 0, Math.PI * 2, 0, th]} /><meshBasicMaterial color={new THREE.Color(color).multiplyScalar(k)} transparent opacity={0.95} toneMapped={false} depthWrite={false} /></mesh>;
+};
+const LavaCap: React.FC<{ th: number; k: number }> = ({ th, k }) => {
+  const q = useMemo(() => new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), P0), []);
+  return <mesh quaternion={q}><sphereGeometry args={[1.0008, 96, 12, 0, Math.PI * 2, 0, th]} /><meshBasicMaterial map={lavaTex()} color={new THREE.Color('#ffffff').multiplyScalar(k)} toneMapped={false} depthWrite={false} transparent /></mesh>;
 };
 const tangent = () => { const a = V(0, 1, 0).cross(P0).normalize(); const b = P0.clone().cross(a).normalize(); return [a, b]; };
 
@@ -236,15 +280,33 @@ const PlanImpact: React.FC<{ lt: number; t: number }> = ({ lt, t }) => {
     <SpaceLight /><Stars /><Earth t={t} spin={0} />
     {pre && (() => { const from = P0.clone().multiplyScalar(1.25).add(a.clone().multiplyScalar(0.12)); const rp = from.lerp(P0, cl(1 + ti / 1.25)); return <><Glow pos={rp} size={0.04} color="#ffcf7a" k={3} /><Trail head={rp} dir={P0.clone().sub(from).normalize()} len={0.12} rad={0.008} k={1} /></>; })()}
     {!pre && <>
-      <Glow pos={P0.clone().multiplyScalar(1.01)} size={0.08 + 0.35 * fb} color="#fff0c8" k={3 * Math.exp(-ti * 0.6) + 0.6} />
+      <Glow pos={P0.clone().multiplyScalar(1.01)} size={0.08 + 0.35 * fb} color="#fff0c8" k={3 * Math.exp(-ti * 0.6) + 0.6} nd />
       <Cap th={0.02 + 0.07 * fb} color="#ff7a2a" k={2.2} />
       <CapRing th={0.05 + 0.55 * cl(ti / 3.5) ** 0.8} w={0.012} color="#ffffff" k={1.6 * Math.exp(-ti * 0.45)} />
       <CapRing th={0.03 + 0.3 * cl(ti / 3.5) ** 0.8} w={0.02} color="#ff9a4a" k={1.4 * Math.exp(-ti * 0.5)} r={1.01} />
-      {Array.from({ length: 160 }, (_, i) => {                                  // éjectas
+      {/* boule de feu : gaz qui montent, gonflent et refroidissent */}
+      {Array.from({ length: 70 }, (_, i) => {
+        const ang = hash(i * 1.7) * Math.PI * 2, rr = Math.sqrt(hash(i * 2.3)), up = hash(i * 3.9);
+        const h = (0.015 + 0.16 * up) * fb, sp = (0.02 + 0.07 * rr) * fb * (1 - 0.4 * up);
+        const p = P0.clone().multiplyScalar(1 + h).add(a.clone().multiplyScalar(Math.cos(ang) * sp)).add(b.clone().multiplyScalar(Math.sin(ang) * sp));
+        const u = cl(ti / 3.2 + up * 0.35);
+        return <Puff key={'f' + i} pos={p} size={(0.03 + 0.07 * fb) * (0.7 + 0.6 * hash(i * 5.1))} color={fireCol(u)} k={1.6 + 2 * Math.exp(-ti * 0.8)} op={0.55 * (1 - 0.6 * cl((ti - 2.5) / 2))} add v={i} rot={i + ti * (hash(i) - 0.5)} nd />;
+      })}
+      {/* champignon de fumée : colonne puis chapeau qui s'étale */}
+      {Array.from({ length: 60 }, (_, i) => {
+        const cap = i >= 22, gr = cl((ti - 0.4) / 3.6), ang = hash(i * 4.4) * Math.PI * 2;
+        const h = cap ? 0.12 + 0.12 * gr + 0.03 * hash(i * 2.2) : 0.02 + 0.2 * gr * hash(i * 6.6);
+        const sp = cap ? (0.04 + 0.1 * gr) * Math.sqrt(hash(i * 8.8)) : 0.02 + 0.015 * hash(i);
+        const p = P0.clone().multiplyScalar(1 + h).add(a.clone().multiplyScalar(Math.cos(ang) * sp)).add(b.clone().multiplyScalar(Math.sin(ang) * sp));
+        return <Puff key={'s' + i} pos={p} size={(cap ? 0.07 : 0.05) + 0.05 * gr} color={hash(i * 9) > 0.5 ? '#6a4a3a' : '#3a2c28'} op={0.9 * cl((ti - 0.4) / 1.2)} v={i + 1} rot={i * 0.7} nd />;
+      })}
+      {/* éjectas : traînées incandescentes */}
+      {Array.from({ length: 140 }, (_, i) => {
         const ang = hash(i) * Math.PI * 2, el = 0.35 + 0.6 * hash(i + 5), sp = 0.1 + 0.25 * hash(i + 8);
         const d = a.clone().multiplyScalar(Math.cos(ang) * Math.cos(el)).add(b.clone().multiplyScalar(Math.sin(ang) * Math.cos(el))).add(P0.clone().multiplyScalar(Math.sin(el)));
-        const p = P0.clone().add(d.multiplyScalar(sp * ti)).add(P0.clone().multiplyScalar(-0.012 * ti * ti));
-        return <Glow key={i} pos={p} size={0.008} color={i % 3 ? '#ff8a3a' : '#ffe0a0'} k={1.5 * Math.exp(-ti * 0.35)} />;
+        const at = (tt: number) => P0.clone().add(d.clone().multiplyScalar(sp * tt)).add(P0.clone().multiplyScalar(-0.012 * tt * tt));
+        const kk = 1.8 * Math.exp(-ti * 0.35), col = i % 3 ? '#ff8a3a' : '#ffe0a0';
+        return <React.Fragment key={'e' + i}>{[0, 0.06, 0.12, 0.18].map((dt, j) => <Glow key={j} pos={at(Math.max(0, ti - dt))} size={0.009 * (1 - j * 0.2)} color={col} k={kk * (1 - j * 0.22)} nd />)}</React.Fragment>;
       })}
     </>}
   </>);
@@ -256,41 +318,58 @@ const PlanCratere: React.FC<{ lt: number; t: number }> = ({ lt, t }) => {
   return (<>
     <Cam pos={cam} look={P0} fov={46} up={P0} />
     <SpaceLight /><Earth t={t} spin={0} />
-    <Cap th={0.0157} color="#ff6a1a" k={1.8} r={1.0008} />
-    <Cap th={0.009} color="#ffd080" k={2.4} r={1.001} />
+    <LavaCap th={0.0157} k={1.6 + 0.2 * Math.sin(t * 3)} />
+    <Cap th={0.005} color="#ffd080" k={2.4} r={1.001} />
+    {/* panaches : feu au fond, fumée épaisse qui monte du cratère */}
+    {Array.from({ length: 40 }, (_, i) => {
+      const ang = hash(i * 2.7) * Math.PI * 2, r = 0.014 * Math.sqrt(hash(i * 3.1)), h = 0.001 + ((hash(i * 5.3) * 0.03 + lt * 0.004) % 0.03);
+      const p = P0.clone().multiplyScalar(1 + h).add(a.clone().multiplyScalar(Math.cos(ang) * r)).add(b.clone().multiplyScalar(Math.sin(ang) * r));
+      const u = h / 0.03;
+      return u < 0.25 ? null : <Puff key={'p' + i} pos={p} size={0.004 + 0.008 * u} color="#6a4a3e" op={0.7 * (1 - u)} v={i} rot={i + lt * 0.2} />;
+    })}
     <CapRing th={0.0175} w={0.003} color="#ffb060" k={2.2} r={1.0012} />
     {/* rideau d'éjectas et fumée */}
     {Array.from({ length: 90 }, (_, i) => {
       const ang = (i / 90) * Math.PI * 2, r = 0.0157 + 0.02 * ((hash(i) + lt * 0.12) % 1), h = 0.004 + 0.02 * hash(i + 4) * (0.5 + lt * 0.3);
       const p = P0.clone().multiplyScalar(1 + h).add(a.clone().multiplyScalar(Math.cos(ang) * r)).add(b.clone().multiplyScalar(Math.sin(ang) * r));
-      return <Glow key={i} pos={p} size={0.004 + 0.003 * hash(i + 2)} color={i % 4 ? '#7a4a2a' : '#ff8a3a'} k={i % 4 ? 0.5 : 1.3} />;
+      return i % 4 ? <Puff key={i} pos={p} size={0.005 + 0.004 * hash(i + 2)} color="#5a4034" op={0.55} v={i} rot={i} /> : <Glow key={i} pos={p} size={0.0012 + 0.001 * hash(i + 2)} color="#ffb060" k={2} />;
     })}
   </>);
 };
 // ---------- tsunami ----------
 const Ocean: React.FC<{ t: number; wz: number }> = ({ t, wz }) => {
-  const geo = useMemo(() => new THREE.PlaneGeometry(900, 900, 180, 180).rotateX(-Math.PI / 2), []);
-  const p = geo.attributes.position as THREE.BufferAttribute;
+  const geo = useMemo(() => { const g = new THREE.PlaneGeometry(900, 900, 240, 300).rotateX(-Math.PI / 2); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3)); return g; }, []);
+  const p = geo.attributes.position as THREE.BufferAttribute, col = geo.attributes.color as THREE.BufferAttribute;
+  const deep = new THREE.Color('#0b3442'), lit = new THREE.Color('#3cc4c0'), foam = new THREE.Color('#eaf6f4'), tmp = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), z = p.getZ(i);
-    let y = Math.sin(x * 0.08 + t * 1.3) * 0.4 + Math.sin(z * 0.11 - t * 1.7) * 0.5 + Math.sin((x + z) * 0.21 + t * 2.3) * 0.2;
-    const d = z - wz; y += 62 * Math.exp(-(((d + 6) / 14) ** 2)) * (d < 6 ? 1 : Math.exp(-(((d - 6) / 5) ** 2))) + (d > 0 ? -6 * Math.exp(-d / 30) : 0);
+    let y = Math.sin(x * 0.08 + t * 1.3) * 0.4 + Math.sin(z * 0.11 - t * 1.7) * 0.5 + Math.sin((x + z) * 0.21 + t * 2.3) * 0.2 + Math.sin(x * 0.6 - z * 0.4 + t * 4) * 0.12;
+    const d = z - wz;
+    const wall = 62 * Math.exp(-(((d + 6) / 14) ** 2)) * (d < 6 ? 1 : Math.exp(-(((d - 6) / 5) ** 2)));
+    const rough = wall * 0.06 * (Math.sin(x * 0.35 + t * 3) + Math.sin(x * 0.9 - t * 5) * 0.5);   // la crête se brise
+    y += wall + rough + (d > 0 ? -6 * Math.exp(-d / 30) : 0);
     p.setY(i, y);
+    const face = cl(wall / 50), top = cl((wall - 44) / 12) + cl((d + 2) / 8) * face * 0.6;
+    const streak = 0.5 + 0.5 * Math.sin(x * 0.5 + y * 0.3 + hash(Math.floor(x)) * 3);
+    tmp.copy(deep).lerp(lit, face * 0.85).lerp(foam, cl(top * (0.6 + 0.6 * streak)) + (d > 0 && d < 40 ? 0.25 * Math.exp(-d / 12) * streak : 0));
+    col.setXYZ(i, tmp.r, tmp.g, tmp.b);
   }
-  p.needsUpdate = true; geo.computeVertexNormals();
-  return <mesh geometry={geo} position={[0, 0, -300]}><meshStandardMaterial color="#1d5f72" roughness={0.18} metalness={0.3} /></mesh>;
+  p.needsUpdate = true; col.needsUpdate = true; geo.computeVertexNormals();
+  return <mesh geometry={geo} position={[0, 0, -300]}><meshStandardMaterial vertexColors roughness={0.12} metalness={0.15} emissive="#0c4a50" emissiveIntensity={0.55} /></mesh>;
 };
 const PlanTsunami: React.FC<{ lt: number; t: number }> = ({ lt, t }) => {
   const wz = lerp(-280, 92, (lt / 4.7) ** 1.25);
   return (<>
     <Cam pos={V(0, 7 + Math.sin(t * 3) * 0.2, 125).add(shake(t, 0.25 * cl(lt / 4)))} look={V(0, 24, -40)} fov={62} near={0.5} />
     <color attach="background" args={['#3a2a2a']} />
-    <fog attach="fog" args={['#5a3a32', 120, 700]} />
+    <fog attach="fog" args={['#33454a', 220, 900]} />
     <hemisphereLight args={['#ffb38a', '#1a1414', 1.0]} />
     <directionalLight position={[-200, 120, -400]} intensity={2.2} color="#ffb070" />
     <Ocean t={t} wz={wz + 300} />
     {/* écume sur la crête */}
-    {Array.from({ length: 120 }, (_, i) => <Glow key={i} pos={[(i / 120 - 0.5) * 700, 52 + 12 * hash(i), wz - 6 + hash(i + 1) * 8]} size={12 + 10 * hash(i + 2)} color="#eef8fa" k={0.6} />)}
+    {Array.from({ length: 110 }, (_, i) => <Puff key={i} pos={[(i / 110 - 0.5) * 760 + 4 * Math.sin(t + i), 56 + 14 * hash(i) + lt * 2 * hash(i + 5), wz - 4 + hash(i + 1) * 10]} size={26 + 26 * hash(i + 2)} color="#e8f2f2" op={0.75} v={i} rot={i + t * 0.3 * (hash(i) - 0.5)} />)}
+    {Array.from({ length: 50 }, (_, i) => <Puff key={'m' + i} pos={[(i / 50 - 0.5) * 800, 78 + 18 * hash(i + 9), wz - 14 - hash(i + 3) * 20]} size={70 + 40 * hash(i + 4)} color="#c8d6d8" op={0.35} v={i + 2} rot={i} />)}
+    {Array.from({ length: 160 }, (_, i) => { const ph = (hash(i * 3) + lt * 0.8) % 1; return <Glow key={'g' + i} pos={[(hash(i) - 0.5) * 700, 60 + 30 * ph - 40 * ph * ph, wz + 4 + 30 * ph]} size={1.6} color="#ffffff" k={0.9} />; })}
     {/* rivage : sable, immeubles bas, palmiers */}
     <Glow pos={[-120, 40, -600]} size={700} color="#ff7a3a" k={1.2} />
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.8, 130]}><planeGeometry args={[900, 70]} /><meshStandardMaterial color="#8a7a62" roughness={1} /></mesh>
@@ -334,7 +413,9 @@ const PlanDinos: React.FC<{ lt: number; t: number }> = ({ lt, t }) => {
     {[[-40, -30], [30, -50], [62, -20], [-70, -80]].map(([x, z], i) => <Palm key={i} p={[x, z]} h={10 + i * 2} lean={0.15} rot={i} seed={i} />)}
     {/* l'astéroïde traverse le ciel puis l'éclair à l'horizon */}
     {met > 0 && ft < 0 && (() => { const p = V(lerp(-220, 70, met), lerp(260, 30, met), -420); return <><Glow pos={p} size={30} color="#fff0c0" k={3} /><Trail head={p} dir={V(290, -230, 0)} len={160} rad={7} k={1} /></>; })()}
-    {ft > 0 && <><Glow pos={[70, 20, -430]} size={200 + 700 * cl(ft / 2)} color="#fff4d8" k={3 * Math.exp(-ft * 0.8) + 0.5} /><mesh position={[70, 0, -430]}><sphereGeometry args={[30 + 120 * cl(ft / 2.2), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshBasicMaterial color={new THREE.Color('#ff7a3a').multiplyScalar(2)} toneMapped={false} transparent opacity={0.8} /></mesh></>}
+    {ft > 0 && <><Glow pos={[70, 20, -430]} size={200 + 700 * cl(ft / 2)} color="#fff4d8" k={3 * Math.exp(-ft * 0.8) + 0.5} /><mesh position={[70, 0, -430]}><sphereGeometry args={[30 + 120 * cl(ft / 2.2), 32, 16, 0, Math.PI * 2, 0, Math.PI / 2]} /><meshBasicMaterial color={new THREE.Color('#ff7a3a').multiplyScalar(2)} toneMapped={false} transparent opacity={0.8} /></mesh>
+      {Array.from({ length: 40 }, (_, i) => { const g = cl(ft / 2.2), cap = i > 14, ang = hash(i) * 6.28; const r = cap ? (40 + 160 * g) * Math.sqrt(hash(i + 3)) : 20 * hash(i + 3); const y = cap ? 120 + 160 * g + 30 * hash(i + 5) : 40 + 220 * g * hash(i + 7);
+        return <Puff key={i} pos={[70 + Math.cos(ang) * r, y, -430 + Math.sin(ang) * r * 0.3]} size={90 + 80 * g} color={fireCol(0.3 + 0.5 * g + 0.2 * hash(i))} add k={1.5} op={0.6} v={i} rot={i} />; })}</>}
   </>);
 };
 // ---------- sonde qui dévie l'astéroïde ----------
@@ -390,7 +471,10 @@ const QPlan: React.FC<{ name: string; lt: number; t: number }> = ({ name, lt, t 
           const p = V(x0 + 60 * ph, 160 - 170 * ph, z0 + 30 * ph);
           return <group key={i}><Glow pos={p} size={6 + 6 * hash(i + 4)} color="#ffd08a" k={2.5} /><Trail head={p} dir={V(60, -170, 30)} len={40} rad={1.6} k={1} /></group>;
         })}
-        {[[-80, -200], [60, -240], [140, -160], [-160, -150]].map(([x, z], i) => <Glow key={'f' + i} pos={[x, 8, z]} size={120 + 30 * Math.sin(t * 5 + i)} color="#ff5a1a" k={1.6} />)}
+        {[[-80, -200], [60, -240], [140, -160], [-160, -150]].map(([x, z], i) => <React.Fragment key={'f' + i}>
+          <Glow pos={[x, 8, z]} size={110 + 25 * Math.sin(t * 5 + i)} color="#ff5a1a" k={1.2} />
+          {Array.from({ length: 14 }, (_, j) => { const u = (hash(j * 3 + i) + lt * 0.18) % 1; return <Puff key={j} pos={[x + 20 * (hash(j + i * 7) - 0.5) + 30 * u, 6 + 120 * u, z]} size={40 + 90 * u} color={u < 0.25 ? fireCol(0.4 + u * 2) : '#1e1412'} add={u < 0.25} k={u < 0.25 ? 2 : 1} op={u < 0.25 ? 0.7 : 0.8 * (1 - u)} v={j + i} rot={j} />; })}
+        </React.Fragment>)}
         {Array.from({ length: 70 }, (_, i) => { const y = ((hash(i) * 12 + lt * (1 + hash(i + 1))) % 12); return <Glow key={'e' + i} pos={[-14 + hash(i + 2) * 18 + Math.sin(t + i) * 0.4, y, -4 - hash(i + 3) * 18]} size={0.18} color="#ffb060" k={2} />; })}
       </>}
       {name === 'gel' && Array.from({ length: 260 }, (_, i) => {   // cendres qui tombent
