@@ -126,9 +126,51 @@ function pose(r: Rig, body: Body) {
 }
 
 export type Skin = 'real' | 'shadow';
+
+// doudoune noire matelassée + cheveux courts (remplace le chapeau de l'avatar)
+function addPuffer(r: Rig) {
+  r.root.traverse((o) => { if (o.name === 'Wolf3D_Headwear') o.visible = false; });
+  const nylon = new THREE.MeshPhysicalMaterial({ color: '#0b0b0e', roughness: 0.32, metalness: 0.05, clearcoat: 0.6, clearcoatRoughness: 0.35 });
+  const seam = new THREE.MeshStandardMaterial({ color: '#030304', roughness: 0.8 });
+  const hairM = new THREE.MeshStandardMaterial({ color: '#17110d', roughness: 0.75 });
+  const puff = (bone: string, len: number, rad: number, rings: number, y0 = 0) => {
+    const b = r.bones[bone]; if (!b) return;
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(rad, len, 8, 20), nylon);
+    body.position.y = y0 + len / 2; g.add(body);
+    for (let i = 1; i <= rings; i++) {                                    // coutures du matelassage
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(rad * 0.985, rad * 0.06, 6, 28), seam);
+      ring.rotation.x = Math.PI / 2; ring.position.y = y0 + (len * i) / (rings + 1); g.add(ring);
+    }
+    b.add(g);
+  };
+  const torso = (bone: string, len: number, rx: number, rz: number, rings: number, y0 = 0) => {
+    const b = r.bones[bone]; if (!b) return;
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(1, len / rx, 8, 24), nylon);
+    m.scale.set(rx, rx, rz); m.position.y = y0 + len / 2; g.add(m);
+    for (let i = 1; i <= rings; i++) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 6, 32), seam);
+      ring.rotation.x = Math.PI / 2; ring.scale.set(rx * 0.99, rz * 0.99, 1); ring.position.y = y0 + (len * i) / (rings + 1); g.add(ring);
+    }
+    b.add(g);
+  };
+  torso('Spine', 0.30, 0.165, 0.125, 3, -0.04);
+  // col montant
+  const nb = r.bones['Neck'];
+  if (nb) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.1, 20, 1, true), nylon); c.position.y = 0.02; nb.add(c); }
+  puff('LeftArm', 0.2, 0.075, 3, 0.02); puff('RightArm', 0.2, 0.075, 3, 0.02);
+  puff('LeftForeArm', 0.17, 0.065, 2, 0.02); puff('RightForeArm', 0.17, 0.065, 2, 0.02);
+  // cheveux courts foncés
+  const hb = r.bones['Head'];
+  if (hb) {
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.093, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM);
+    hair.scale.set(1, 0.85, 1.08); hair.position.set(0, 0.095, -0.01); hb.add(hair);
+  }
+}
 const shadowMat = new THREE.MeshStandardMaterial({ color: '#060607', roughness: 0.55, metalness: 0.15 });
 
-export const Human: React.FC<{ file: string; body: Body; skin?: Skin; opacity?: number; outfit?: Record<string, string>; eyes?: boolean }> = ({ file, body, skin = 'real', opacity = 1, outfit, eyes = false }) => {
+export const Human: React.FC<{ file: string; body: Body; skin?: Skin; opacity?: number; outfit?: Record<string, string>; eyes?: boolean; puffer?: boolean }> = ({ file, body, skin = 'real', opacity = 1, outfit, eyes = false, puffer = false }) => {
   const [src, setSrc] = useState<THREE.Group | null>(null);
   const [handle] = useState(() => delayRender('load ' + file));
   useLayoutEffect(() => {
@@ -158,8 +200,9 @@ export const Human: React.FC<{ file: string; body: Body; skin?: Skin; opacity?: 
         r.bones.Head.add(e);
       }
     }
+    if (puffer) addPuffer(r);
     return r;
-  }, [src, skin, outfit, eyes]);
+  }, [src, skin, outfit, eyes, puffer]);
   if (!rig) return null;
   pose(rig, body);
   rig.root.traverse((o) => {

@@ -12,6 +12,9 @@ const PW = 540, PH = 960;           // un panneau
 const LOW = 0.42;                    // résolution interne réduite (rendu PS2)
 
 // ---------- textures pixel ----------
+// mode « haute qualité » (rendu néon) : textures lissées et ombrage doux au lieu du rendu PS2
+let HQ = false;
+export const setHQ = (v: boolean) => { HQ = v; };
 function rng(seed: number) {
   let s = seed;
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
@@ -22,7 +25,8 @@ export function tex(w: number, h: number, draw: (c: CanvasRenderingContext2D, r:
   const c = cv.getContext('2d')!;
   draw(c, rng(seed));
   const t = new THREE.CanvasTexture(cv);
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  if (HQ) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; }
+  else { t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; }
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -53,7 +57,7 @@ function facade(wall: string, win: string, floors: number, cols: number, kind: '
 }
 
 // ---------- géométrie ----------
-export const lam = (o: THREE.MeshLambertMaterialParameters) => new THREE.MeshLambertMaterial({ flatShading: true, ...o });
+export const lam = (o: THREE.MeshLambertMaterialParameters) => (HQ ? new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.0, ...(o as THREE.MeshStandardMaterialParameters) }) : new THREE.MeshLambertMaterial({ flatShading: true, ...o }));
 
 const Pine: React.FC<{ p: [number, number]; h?: number; lean?: number; seed?: number; m: Record<string, THREE.Material> }> = ({ p, h = 7, lean = 0.15, seed = 1, m }) => {
   const r = rng(seed * 97 + 3);
@@ -169,10 +173,10 @@ export const Car: React.FC<{ p: [number, number]; rot: number; color: string; va
 };
 
 // caméra pilotée à chaque image + résolution interne réduite (pixels visibles)
-export type CamPose = { pos: [number, number, number]; yaw: number; pitch: number; roll?: number; fov?: number };
+export type CamPose = { pos: [number, number, number]; yaw: number; pitch: number; roll?: number; fov?: number; pr?: number };
 const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   const { camera, gl } = useThree();
-  gl.setPixelRatio(LOW);
+  gl.setPixelRatio(pose.pr ?? LOW);
   const c = camera as THREE.PerspectiveCamera;
   c.position.set(...pose.pos);
   c.rotation.set(pose.pitch, pose.yaw, pose.roll ?? 0, 'YXZ');
@@ -180,7 +184,7 @@ const Cam: React.FC<{ pose: CamPose }> = ({ pose }) => {
   return null;
 };
 
-export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; children?: React.ReactNode }> = ({ t, pose, dawn = false, children }) => {
+export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; neon?: boolean; children?: React.ReactNode }> = ({ t, pose, dawn = false, neon = false, children }) => {
   const m = useMemo(() => ({
     gravel: lam({ map: tex(32, 32, noise([178, 176, 170], 60), [140, 140], 3) }),
     sand: lam({ map: tex(32, 32, noise([196, 168, 128], 40), [6, 40], 5) }),
@@ -193,7 +197,8 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
     beige: lam({ map: tex(64, 40, facade('#e2d2b6', '#5d5550', 5, 8, 'pink'), [1, 1], 19) }),
     roof: lam({ color: '#b9b2a6' }),
     sky: new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, map: (() => { const t = tex(4, 64, (c) => { const g = c.createLinearGradient(0, 0, 0, 64);
-      if (dawn) { g.addColorStop(0, '#16224a'); g.addColorStop(0.3, '#3d4a86'); g.addColorStop(0.42, '#9a7aa8'); g.addColorStop(0.49, '#f2955a'); g.addColorStop(0.52, '#f7b276'); g.addColorStop(1, '#5a4a5c'); }
+      if (neon) { g.addColorStop(0, '#12062e'); g.addColorStop(0.28, '#3b1260'); g.addColorStop(0.4, '#8a2a86'); g.addColorStop(0.46, '#ff4f8b'); g.addColorStop(0.5, '#ff9e5e'); g.addColorStop(0.53, '#ffcf7a'); g.addColorStop(1, '#3a1a4a'); }
+      else if (dawn) { g.addColorStop(0, '#16224a'); g.addColorStop(0.3, '#3d4a86'); g.addColorStop(0.42, '#9a7aa8'); g.addColorStop(0.49, '#f2955a'); g.addColorStop(0.52, '#f7b276'); g.addColorStop(1, '#5a4a5c'); }
       else { g.addColorStop(0, '#5f97d6'); g.addColorStop(0.45, '#8fbbe4'); g.addColorStop(0.5, '#cfdfe8'); g.addColorStop(1, '#cfdfe8'); }
       c.fillStyle = g; c.fillRect(0, 0, 4, 64); }); t.magFilter = THREE.LinearFilter; return t; })() }),
     white: lam({ map: tex(48, 40, facade('#eeeeea', '#4d5866', 5, 6, 'pink'), [1, 1], 25) }),
@@ -212,7 +217,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
     metal: lam({ color: '#4a4c50' }),
     shrub: lam({ map: tex(16, 16, noise([70, 110, 50], 50, 16), [1, 1], 21) }),
     oleander: lam({ map: tex(16, 16, (c, r) => { noise([70, 105, 50], 40, 16)(c, r); for (let i = 0; i < 40; i++) { c.fillStyle = r() < 0.5 ? '#e0607e' : '#f08aa0'; c.fillRect(Math.floor(r() * 16), Math.floor(r() * 16), 1, 1); } }, [1, 1], 23) }),
-  }), [dawn]);
+  }), [dawn, neon]);
   // axe de l'allée (vers le nord-est)
   const d = [Math.sin(0.87), -Math.cos(0.87)], pp = [Math.cos(0.87), Math.sin(0.87)];
   const A = (s: number, o: number): [number, number] => [d[0] * s + pp[0] * o, d[1] * s + pp[1] * o];
@@ -223,10 +228,11 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
   const yaw = interpolate(t, [0, PS2_DUR], [-Math.PI / 2 - 0.12, 0.42], { easing: Easing.inOut(Easing.sin) });
   return (
     <>
-      <color attach="background" args={[dawn ? '#3d3550' : '#9cc4e6']} />
-      {!dawn && <fog attach="fog" args={['#c9d9e2', 25, 95]} />}
-      <hemisphereLight args={dawn ? ['#a3a8d8', '#5a4a40', 1.35] : ['#dfeaf5', '#8a7f66', 1.15]} />
-      <directionalLight position={dawn ? [A(60, 0)[0], 10, A(60, 0)[1]] : [30, 40, 18]} intensity={dawn ? 1.1 : 1.6} color={dawn ? '#ffb27a' : '#fff2d8'} />
+      <color attach="background" args={[neon ? '#2a0f3a' : dawn ? '#3d3550' : '#9cc4e6']} />
+      {!dawn && !neon && <fog attach="fog" args={['#c9d9e2', 25, 95]} />}
+      {neon && <fog attach="fog" args={['#8a3a7a', 70, 420]} />}
+      <hemisphereLight args={neon ? ['#c98cff', '#3a1838', 1.25] : dawn ? ['#a3a8d8', '#5a4a40', 1.35] : ['#dfeaf5', '#8a7f66', 1.15]} />
+      <directionalLight position={neon ? [-45, 18, -120] : dawn ? [A(60, 0)[0], 10, A(60, 0)[1]] : [30, 40, 18]} intensity={neon ? 1.9 : dawn ? 1.1 : 1.6} color={neon ? '#ff9a6a' : dawn ? '#ffb27a' : '#fff2d8'} />
       <Cam pose={pose ?? { pos: [0, 2.1, 0], yaw, pitch: 0.02 }} />
       {children}
       {/* lampadaires le long de l'allée */}
@@ -313,7 +319,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
           <mesh position={[0, 0.45, 1.1]} material={m.fence}><boxGeometry args={[0.08, 0.1, 2.2]} /></mesh>
         </group>); })}
       {['#d9dbe0', '#2b2e36', '#b9bcc2', '#8a1f2a', '#e8e8e8', '#3d4c63'].map((c, i) => <Car key={'car' + i} p={A(4 + i * 4.2, 10)} rot={alleyAng + Math.PI / 2} color={c} />)}
-      <Car p={[-6.2, -6.4]} rot={-1.25} color="#7d1d2c" van />
+      {!neon && <Car p={[-6.2, -6.4]} rot={-1.25} color="#7d1d2c" van />}
       {/* immeubles */}
       {(() => { const q = A(30, 30); return <mesh position={[q[0], 7.5, q[1]]} rotation={[0, alleyAng - Math.PI / 2, 0]} material={m.pink}><boxGeometry args={[30, 15, 12]} /></mesh>; })()}
       {(() => { const q = A(48, 24); return <mesh position={[q[0], 7.5, q[1]]} rotation={[0, alleyAng - Math.PI / 2, 0]} material={m.beige}><boxGeometry args={[24, 15, 12]} /></mesh>; })()}
@@ -326,7 +332,7 @@ export const Scene: React.FC<{ t: number; pose?: CamPose; dawn?: boolean; childr
       <mesh material={m.sky}><sphereGeometry args={[600, 16, 8]} /></mesh>
       {/* arbustes, laurier-rose près du van */}
       {[[3.5, -14, 1.4], [-1, -29, 1.3], [5, -19, 1.2], [-25, -18, 1.8]].map(([x, z, s], i) => <mesh key={'s' + i} position={[x, s, z]} scale={[s, s * 1.2, s]} material={m.shrub}><icosahedronGeometry args={[1, 0]} /></mesh>)}
-      <mesh position={[-7.5, 1.3, -9]} scale={[1.8, 1.5, 1.8]} material={m.oleander}><icosahedronGeometry args={[1, 0]} /></mesh>
+      {!neon && <mesh position={[-7.5, 1.3, -9]} scale={[1.8, 1.5, 1.8]} material={m.oleander}><icosahedronGeometry args={[1, 0]} /></mesh>}
     </>
   );
 };
