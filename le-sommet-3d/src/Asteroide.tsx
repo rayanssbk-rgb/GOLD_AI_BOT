@@ -102,6 +102,11 @@ const Stars: React.FC<{ n?: number }> = ({ n = 2500 }) => {
 const SpaceLight: React.FC<{ k?: number }> = ({ k = 1 }) => (<><ambientLight intensity={0.05} /><directionalLight position={SUN.clone().multiplyScalar(10).toArray()} intensity={2.6 * k} color="#fff4e6" /></>);
 
 // ---------- astéroïde ----------
+function Lune() {
+  const [m] = useTex(['terre/moon_1024.jpg']);
+  return <mesh position={[-2.2, 0.9, -3]}><sphereGeometry args={[0.27, 48, 32]} /><meshStandardMaterial map={m} roughness={1} /></mesh>;
+}
+
 function rockGeo(seed: number, detail = 5) {
   const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail)); const p = g.attributes.position as THREE.BufferAttribute; const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
@@ -439,7 +444,7 @@ export const Asteroide: React.FC = () => {
           {name === 'tsunami' && <PlanTsunami lt={lt} t={t} />}
           {name === 'hiver' && <><Cam pos={V(Math.sin(lt * 0.08) * 2.7, 0.5, Math.cos(lt * 0.08) * 2.7)} look={V(0, 0, 0)} fov={40} /><SpaceLight k={lerp(1, 0.35, sm(lt / 4))} /><Stars /><Earth t={t} ash={sm(lt / 4.5)} dim={lerp(1, 0.6, sm(lt / 5))} /></>}
           {name === 'terre' && <><Cam pos={V(Math.sin(1 + lt * 0.06) * 2.9, 0.35, Math.cos(1 + lt * 0.06) * 2.9)} look={V(0, 0.1, 0)} fov={38} /><SpaceLight /><Stars /><Earth t={t} />
-            <mesh position={[-2.2, 0.9, -3]}><sphereGeometry args={[0.27, 48, 32]} /><meshStandardMaterial map={useTex(['terre/moon_1024.jpg'])[0]} roughness={1} /></mesh></>}
+            <Lune /></>}
           {name === 'dinos' && <PlanDinos lt={lt} t={t} />}
           {name === 'sonde' && <PlanSonde lt={lt} t={t} />}
           {['seisme', 'debris', 'gel'].includes(name) && <QPlan name={name} lt={lt} t={t} />}
