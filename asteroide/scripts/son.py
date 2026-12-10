@@ -1,7 +1,11 @@
 """Bande son (65 s, sans musique) : voix ElevenLabs + effets synthétisés calés sur les plans.
 Usage : python son.py voix.mp3 sortie.wav"""
 import sys, subprocess, numpy as np, soundfile as sf
-SR, DUR, OFF = 48000, 65.0, 0.3
+SR, DUR, OFF = 48000, 58.0, 0.3
+# effets placés sur la ligne de temps du premier montage (65 s), recalés sur la voix actuelle (voir warp() dans Asteroide.tsx)
+NEW = [0, 0.37, 4.54, 10.2, 14.87, 18.08, 22.55, 27.02, 32.91, 34.72, 37.12, 42.24, 47.97, 48.86, 53.09, 56.34, 58.0]
+OLD = [0, 0.44, 6.04, 12.46, 16.43, 20.43, 24.84, 29.6, 36.85, 38.27, 41.92, 46.9, 53.97, 55.1, 59.87, 63.42, 65.0]
+W = lambda x: float(np.interp(x, OLD, NEW))
 n = int(SR * DUR); t = np.arange(n) / SR; rng = np.random.default_rng(11)
 raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', sys.argv[1], '-af', 'highpass=f=70,acompressor=threshold=-20dB:ratio=2.2:attack=8:release=150:makeup=2',
                       '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
@@ -13,10 +17,10 @@ def lp(x, fc):
     for i in range(len(x)): acc = (1 - a[i]) * x[i] + a[i] * acc; y[i] = acc
     return y
 def add(sig, at, g=1.0, pan=0.0):
-    i = int(at * SR); j = min(n, i + len(sig))
+    i = int(W(at) * SR); j = min(n, i + len(sig))
     if j <= i: return
     s = sig[:j - i] * g; fx[i:j, 0] += s * (1 - max(0, pan)); fx[i:j, 1] += s * (1 + min(0, pan))
-def seg(a, b): L = int((b - a) * SR); return L, np.arange(L) / SR
+def seg(a, b): L = int((W(b) - W(a)) * SR); return L, np.arange(L) / SR
 def env(L, a, r): x = np.arange(L) / SR; return np.minimum(1, x / a) * np.minimum(1, (L / SR - x) / r)
 noise = lambda L: rng.normal(0, 1, L)
 # espace : grondement sourd

@@ -13,7 +13,19 @@ import { Palm } from './NeonQuartier';
 import CAPS from './asteroide_captions.json';
 
 export const AST_FPS = 30;
-export const AST_DUR = 65;
+export const AST_DUR = 58;
+// Le montage a été calé sur une première voix (65 s). La voix actuelle (Mark, plus rapide) est recalée
+// par une déformation du temps : chaque phrase de la nouvelle voix tombe sur le début de son plan.
+const OLD_DUR = 65;
+const WARP: [number, number][] = [[0, 0], [0.37, 0.44], [4.54, 6.04], [10.2, 12.46], [14.87, 16.43], [18.08, 20.43], [22.55, 24.84], [27.02, 29.6],
+  [32.91, 36.85], [34.72, 38.27], [37.12, 41.92], [42.24, 46.9], [47.97, 53.97], [48.86, 55.1], [53.09, 59.87], [56.34, 63.42], [AST_DUR, OLD_DUR]];
+export function warp(t: number) {
+  for (let i = 1; i < WARP.length; i++) {
+    const [n0, o0] = WARP[i - 1], [n1, o1] = WARP[i];
+    if (t <= n1) return o0 + (o1 - o0) * Math.max(0, (t - n0) / (n1 - n0));
+  }
+  return OLD_DUR;
+}
 const W = 1080, H = 1920;
 const sm = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -25,7 +37,7 @@ function hash(i: number) { const s = Math.sin(i * 127.1) * 43758.5453; return s 
 const PLANS: [string, number, number][] = [
   ['espace', 0, 6.0], ['poursuite', 6.0, 8.7], ['entree', 8.7, 11.2], ['impact', 11.2, 16.3], ['cratere', 16.3, 20.4],
   ['seisme', 20.4, 24.75], ['tsunami', 24.75, 29.45], ['debris', 29.45, 36.6], ['hiver', 36.6, 42.0], ['gel', 42.0, 46.6],
-  ['dinos', 46.6, 53.6], ['terre', 53.6, 60.0], ['sonde', 60.0, AST_DUR],
+  ['dinos', 46.6, 53.6], ['terre', 53.6, 60.0], ['sonde', 60.0, OLD_DUR],
 ];
 const IMPACT_T = 12.45;
 const P0 = V(0.35, 0.25, 0.9).normalize();          // point d'impact (face éclairée)
@@ -420,7 +432,7 @@ const Captions: React.FC<{ t: number }> = ({ t }) => {
 
 export const Asteroide: React.FC = () => {
   const frame = useCurrentFrame();
-  const t = frame / AST_FPS;
+  const tr = frame / AST_FPS, t = warp(tr);
   const idx = PLANS.findIndex(([, a, b]) => t >= a && t < b);
   const [name, a, b] = PLANS[Math.max(0, idx)];
   const lt = t - a;
@@ -430,7 +442,7 @@ export const Asteroide: React.FC = () => {
   const flash = t > IMPACT_T - 0.05 && t < IMPACT_T + 0.6 ? Math.exp(-(t - IMPACT_T) * 6) * (t > IMPACT_T ? 1 : 0) : 0;
   const dinoFlash = name === 'dinos' && lt > 4.8 ? Math.exp(-(lt - 4.8) * 4) : 0;
   const hit = name === 'sonde' && lt > 2.0 ? Math.exp(-(lt - 2.0) * 5) : 0;
-  const fadeIn = Math.min(1, t / 0.3), fadeOut = Math.min(1, (AST_DUR - t) / 0.9);
+  const fadeIn = Math.min(1, t / 0.3), fadeOut = Math.min(1, (AST_DUR - tr) / 0.9);
   const space = ['espace', 'poursuite', 'entree', 'impact', 'cratere', 'hiver', 'terre'].includes(name);
   return (
     <AbsoluteFill style={{ backgroundColor: '#000' }}>
@@ -459,7 +471,7 @@ export const Asteroide: React.FC = () => {
         {name === 'gel' && <AbsoluteFill style={{ backgroundColor: '#8a96a8', mixBlendMode: 'saturation', opacity: 0.6 }} />}
         {name === 'dinos' && <div style={{ position: 'absolute', top: 210, left: 0, right: 0, textAlign: 'center', fontFamily: 'Inter, sans-serif', fontWeight: 900, fontSize: 64, color: '#ffd9a0', letterSpacing: 4, textShadow: '0 4px 12px #000', opacity: sm(lt / 0.6) * (1 - sm((lt - 6.4) / 0.4)) }}>− 66 000 000 ANS</div>}
         {name === 'sonde' && <div style={{ position: 'absolute', top: 210, left: 0, right: 0, textAlign: 'center', fontFamily: 'Inter, sans-serif', fontWeight: 900, fontSize: 58, color: '#bff6ff', letterSpacing: 4, textShadow: '0 4px 12px #000', opacity: sm(lt / 0.6) }}>MISSION DART · 2022</div>}
-        <Captions t={t} />
+        <Captions t={tr} />
       </AbsoluteFill>
       <AbsoluteFill style={{ backgroundColor: '#000', opacity: dip * 0.85 }} />
       <AbsoluteFill style={{ backgroundColor: '#fff', opacity: Math.min(1, flash + dinoFlash * 0.8 + hit * 0.6) }} />

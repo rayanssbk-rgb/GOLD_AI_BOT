@@ -24,7 +24,7 @@ for w in words:                      # « ? » ou « : » isolés -> collés au 
 words = merged
 REPL = [('soixante-dix mille kilomètres heure…', '70 000 KM/H…'), ('dix kilomètres', '10 KM'), ('deux cents kilomètres', '200 KM'),
         ('soixante-six millions', '66 MILLIONS'), ('trois espèces sur quatre', '3 ESPÈCES SUR 4')]
-HOT = {'10 KM', '70 000 KM/H…', 'Impact.', 'milliards', "d'Hiroshima.", '200 KM', 'cratère', 'tremble', 'vagues', 'centaines', 'incendies',
+HOT = {'10 KM', '70 000 KM/H…', 'Impact.', 'Impact\u202f!', 'milliards', "d'Hiroshima.", '200 KM', 'cratère', 'tremble', 'vagues', 'centaines', 'incendies',
        'pire', 'Soleil', "s'effondrent.", 'meurent…', 'dinosaures,', '66 MILLIONS', '3 ESPÈCES SUR 4', 'bonne', 'nouvelle', 'siècle.', '2022,', 'dévier'}
 toks, i = [], 0
 low = [w[0].lower() for w in words]
@@ -47,6 +47,6 @@ for i, c in enumerate(chunks):
     a, b = c[0][1] + OFF, c[-1][2] + OFF
     nxt = chunks[i + 1][0][1] + OFF if i + 1 < len(chunks) else b + 0.6
     out.append({'a': round(a, 3), 'b': round(min(nxt, b + 0.5), 3),
-                'words': [{'t': w[0], 'a': round(w[1] + OFF, 3), 'b': round(w[2] + OFF, 3), 'hot': w[0] in HOT or w[0].strip('.,…?:').capitalize() in HOT} for w in c]})
+                'words': [{'t': w[0], 'a': round(w[1] + OFF, 3), 'b': round(w[2] + OFF, 3), 'hot': w[0] in HOT or w[0].strip('.,…?:!\u202f').capitalize() in HOT or w[0].strip('.,…?:!\u202f') in HOT} for w in c]})
 json.dump(out, open('/home/user/GOLD_AI_BOT/le-sommet-3d/src/asteroide_captions.json', 'w'), ensure_ascii=False, indent=0)
 print(len(out), 'sous-titres ;', ' | '.join(' '.join(w['t'] for w in c['words']) for c in out[:12]))
