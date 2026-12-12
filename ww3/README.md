@@ -37,7 +37,7 @@ ffmpeg -i ../ww3/audio/priseC_s7.mp3 -af "adelay=300:all=1,apad,loudnorm=I=-14:T
 | 5–13 s | Grandes puissances | États-Unis, OTAN (32 membres, article 5), Russie et Chine |
 | 13–21 s | Europe | Ukraine, Pologne, Allemagne, France et Royaume-Uni (puissances nucléaires) |
 | 21–28 s | Asie | Chine, Taïwan (puces avancées), Japon et Corée du Sud (alliés des États-Unis), Inde |
-| 28–35 s | Conséquences | Marchés, commerce, routes maritimes, transport aérien, métropoles, civils |
+| 28–35 s | Conséquences | Marchés, commerce, routes maritimes, transport aérien, métropoles, civils (la ville s'éteint) |
 | 35–40 s | Conclusion | Recul sur la Terre, question finale, appel au commentaire |
 
 ## Faits affichés et sources
@@ -69,6 +69,7 @@ ffmpeg -i ../ww3/audio/priseC_s7.mp3 -af "adelay=300:all=1,apad,loudnorm=I=-14:T
   - `cargo.jpg` : *Container ship in Koper 2013*, Martin Dörsch, CC0.
   - `avions.jpg` : *Airplanes inbound to Schiphol runway 06 during sundown*, Magnus Bäck, domaine public.
   - `ville.jpg` : *Night in Toronto (Unsplash)*, Al x alx_andru, CC0.
-  - `foule.jpg` : *Busy Crowds Heading down Castlehill after an evening's concert*, Iain Lees, CC BY-SA 2.0.
-
+  
 Les licences CC BY-SA demandent de citer l'auteur. Mettez ces crédits dans la description TikTok ou en commentaire épinglé.
+
+La photo de foule prévue n'a pas pu être téléchargée (Wikimedia limitait les requêtes). Le plan « populations civiles » réutilise donc la photo de Toronto la nuit, avec des lumières qui s'éteignent.

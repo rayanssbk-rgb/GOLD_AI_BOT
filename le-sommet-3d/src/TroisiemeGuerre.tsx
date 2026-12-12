@@ -209,14 +209,14 @@ const Captions: React.FC<{ t: number }> = ({ t }) => {
 };
 
 // ---------- montage photo (conséquences) ----------
-type Shot = { f: string; a: number; b: number; title: string; fx: number; fy: number; z0: number; z1: number; dx: number; sub?: string };
+type Shot = { f: string; a: number; b: number; title: string; fx: number; fy: number; z0: number; z1: number; dx: number; sub?: string; cont?: boolean };
 const SHOTS: Shot[] = [
   { f: 'bourse', a: 28.45, b: 29.6, title: 'MARCHÉS FINANCIERS', fx: 0.5, fy: 0.5, z0: 1.18, z1: 1.04, dx: -30 },
   { f: 'port', a: 29.6, b: 30.3, title: 'ÉCHANGES COMMERCIAUX', fx: 0.08, fy: 0.5, z0: 1.05, z1: 1.2, dx: 25 },
   { f: 'cargo', a: 30.3, b: 30.95, title: 'ROUTES MARITIMES', fx: 0.5, fy: 0.5, z0: 1.15, z1: 1.03, dx: -20, sub: '80 % DU COMMERCE MONDIAL PASSE PAR LA MER (CNUCED)' },
   { f: 'avions', a: 30.95, b: 32.15, title: 'TRANSPORT AÉRIEN', fx: 0.5, fy: 0.5, z0: 1.04, z1: 1.16, dx: 20 },
-  { f: 'ville', a: 32.15, b: 33.0, title: 'GRANDES MÉTROPOLES', fx: 0.5, fy: 0.5, z0: 1.16, z1: 1.04, dx: -15 },
-  { f: 'foule', a: 33.0, b: 34.05, title: 'POPULATIONS CIVILES', fx: 0.5, fy: 0.5, z0: 1.03, z1: 1.14, dx: 0, sub: '8,2 MILLIARDS D’HUMAINS (ONU, 2025)' },
+  { f: 'ville', a: 32.15, b: 33.0, title: 'GRANDES MÉTROPOLES', fx: 0.5, fy: 0.5, z0: 1.22, z1: 1.14, dx: 0 },
+  { f: 'ville', a: 33.0, b: 34.05, title: 'POPULATIONS CIVILES', fx: 0.5, fy: 0.5, z0: 1.14, z1: 1.03, dx: 0, cont: true, sub: '8,2 MILLIARDS D’HUMAINS (ONU, 2025)' },
 ];
 const Chart: React.FC<{ k: number }> = ({ k }) => {
   const n = 60, pts: string[] = [];
@@ -234,9 +234,9 @@ const Chart: React.FC<{ k: number }> = ({ k }) => {
 const Montage: React.FC<{ t: number }> = ({ t }) => {
   const s = SHOTS.find((x) => t >= x.a && t < x.b); if (!s) return null;
   const k = (t - s.a) / (s.b - s.a), z = lerp(s.z0, s.z1, k);
-  const flash = Math.max(0, 1 - (t - s.a) / 0.12);
-  const dim = s.f === 'ville' ? lerp(1, 0.35, sm((k - 0.25) / 0.6)) : 1;
-  const shake = Math.sin(t * 90) * 4 * Math.max(0, 1 - (t - s.a) / 0.25);
+  const flash = s.cont ? 0 : Math.max(0, 1 - (t - s.a) / 0.12);
+  const dim = s.f === 'ville' ? lerp(1, 0.3, sm((t - 32.4) / 1.5)) : 1;
+  const shake = s.cont ? 0 : Math.sin(t * 90) * 4 * Math.max(0, 1 - (t - s.a) / 0.25);
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
       <Img src={staticFile(`ww3/photos/${s.f}.jpg`)} style={{ position: 'absolute', width: '100%', height: '100%', objectFit: 'cover', objectPosition: `${s.fx * 100}% ${s.fy * 100}%`, transform: `translate(${s.dx * k * U + shake}px, 0) scale(${z})`, filter: `contrast(1.12) saturate(0.72) brightness(${0.78 * dim})` }} />
